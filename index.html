@@ -38,7 +38,7 @@
 <label for="publicReimbName">Select your name (from your club’s VPM register)</label><select id="publicReimbName" required disabled><option value="">Select your club first</option></select><p id="publicReimbMemberHint" class="muted" style="font-size:12px">Choose your club to load its current member list. If your name is missing, ask your VPM to update the ClubOS member register.</p>
 <label for="publicReimbEmail">Email address</label><input id="publicReimbEmail" type="email" maxlength="254" autocomplete="email" required>
 <label for="publicReimbAmount">Amount (INR)</label><input id="publicReimbAmount" type="number" min="0.01" max="1000000" step="0.01" required>
-<label for="publicReimbPurpose">Purpose / expense description</label><textarea id="publicReimbPurpose" rows="4" maxlength="1000" required></textarea>
+<label for="publicReimbPurpose">Purpose / expense description</label><textarea id="publicReimbPurpose" rows="4" minlength="3" maxlength="1000" placeholder="e.g. Travel expenses for a club meeting" required></textarea><p class="muted" style="font-size:12px;margin-top:4px">Please describe the expense in at least 3 characters.</p>
 <label for="publicReimbDate">Date of expense</label><input id="publicReimbDate" type="date" required>
 <label for="publicReimbUpi">UPI ID <span class="muted">(optional)</span></label><input id="publicReimbUpi" type="text" maxlength="100" placeholder="name@bank">
 <label for="publicReimbQr">Upload payment QR screenshot <span class="muted">(optional, PNG/JPG/WEBP, max 3 MB)</span></label><input id="publicReimbQr" type="file" accept="image/png,image/jpeg,image/webp">

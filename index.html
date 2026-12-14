@@ -35,7 +35,7 @@
 <p class="muted">Submit your expense claim to your club Treasurer. Your request will remain pending until reviewed.</p>
 <form id="publicReimbursementForm">
 <label for="publicReimbClub">Select your Toastmasters club</label><select id="publicReimbClub" required><option value="">Loading clubs…</option></select>
-<label for="publicReimbName">Your full name</label><input id="publicReimbName" maxlength="120" autocomplete="name" required>
+<label for="publicReimbName">Select your name (from your club’s VPM register)</label><select id="publicReimbName" required disabled><option value="">Select your club first</option></select><p id="publicReimbMemberHint" class="muted" style="font-size:12px">Choose your club to load its current member list. If your name is missing, ask your VPM to update the ClubOS member register.</p>
 <label for="publicReimbEmail">Email address</label><input id="publicReimbEmail" type="email" maxlength="254" autocomplete="email" required>
 <label for="publicReimbAmount">Amount (INR)</label><input id="publicReimbAmount" type="number" min="0.01" max="1000000" step="0.01" required>
 <label for="publicReimbPurpose">Purpose / expense description</label><textarea id="publicReimbPurpose" rows="4" maxlength="1000" required></textarea>
@@ -1584,10 +1584,17 @@ async function loadPublicReimbursementPortal(){
  const portal=$('memberReimbursementPortal');if(!portal)return;
  document.querySelectorAll('body > header,body > main,body > footer,#cloudGate').forEach(el=>el.style.display='none');
  portal.style.display='block';document.title='Member Reimbursement Form · ClubOS';
- const sel=$('publicReimbClub'),msg=$('publicReimbMessage'),btn=$('publicReimbSubmit');
+ const sel=$('publicReimbClub'),nameSel=$('publicReimbName'),hint=$('publicReimbMemberHint'),msg=$('publicReimbMessage'),btn=$('publicReimbSubmit');
+ nameSel.innerHTML='<option value="">Select your club first</option>';
  try{const clubs=await rpc('clubos_reimbursement_clubs');sel.innerHTML='<option value="">Choose your club</option>'+clubs.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.name)+'</option>').join('');if(!clubs.length)msg.textContent='No clubs are currently available.';}
  catch(e){sel.innerHTML='<option value="">Unable to load clubs</option>';msg.textContent='Unable to load the club list: '+e.message;btn.disabled=true;return;}
- $('publicReimbursementForm').addEventListener('submit',async ev=>{ev.preventDefault();msg.textContent='Submitting…';btn.disabled=true;try{await rpc('clubos_reimbursement_submit',{p_club:sel.value,p_name:$('publicReimbName').value.trim(),p_email:$('publicReimbEmail').value.trim(),p_amount:Number($('publicReimbAmount').value),p_purpose:$('publicReimbPurpose').value.trim(),p_expense_date:$('publicReimbDate').value});$('publicReimbursementForm').reset();msg.textContent='Your reimbursement request has been submitted successfully. It is now pending Treasurer review.';}catch(e){msg.textContent='Submission failed: '+e.message;}finally{btn.disabled=false;}});
+ sel.addEventListener('change',async()=>{
+  nameSel.disabled=true;nameSel.innerHTML='<option value="">Loading member names…</option>';hint.textContent='Loading the latest names from your club’s VPM member register…';
+  if(!sel.value){nameSel.innerHTML='<option value="">Select your club first</option>';hint.textContent='Choose your club to load its current member list.';return;}
+  try{const members=await rpc('clubos_reimbursement_members',{p_club:sel.value});nameSel.innerHTML='<option value="">Choose your name</option>'+members.map(m=>'<option value="'+esc(m.name)+'">'+esc(m.name)+'</option>').join('');nameSel.disabled=!members.length;hint.textContent=members.length?members.length+' member names loaded from the VPM register. If your name is missing, ask your VPM to update ClubOS.':'No members are listed yet. Please ask your VPM to update the ClubOS member register.';}
+  catch(e){nameSel.innerHTML='<option value="">Unable to load names</option>';hint.textContent='Could not load the member list: '+e.message;}
+ });
+ $('publicReimbursementForm').addEventListener('submit',async ev=>{ev.preventDefault();msg.textContent='Submitting…';btn.disabled=true;try{await rpc('clubos_reimbursement_submit',{p_club:sel.value,p_name:nameSel.value,p_email:$('publicReimbEmail').value.trim(),p_amount:Number($('publicReimbAmount').value),p_purpose:$('publicReimbPurpose').value.trim(),p_expense_date:$('publicReimbDate').value});$('publicReimbursementForm').reset();nameSel.disabled=true;nameSel.innerHTML='<option value="">Select your club first</option>';hint.textContent='Choose your club to load its current member list.';msg.textContent='Your reimbursement request has been submitted successfully. It is now pending Treasurer review.';}catch(e){msg.textContent='Submission failed: '+e.message;}finally{btn.disabled=false;}});
 }
 async function loadTreasurerReimbursementRequests(){
  const host=$('treasurerReimbursementRequests');if(!host||!cloudId||cloudRole!=='treasurer')return;

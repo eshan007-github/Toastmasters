@@ -30,7 +30,22 @@
 <div class="actions"><button id="cloudSubmitButton" type="submit">Sign in</button><button id="cloudForgotButton" type="button" onclick="cloudForgotPassword()">Forgot password?</button></div>
 </form>
 <div id="cloudConfirmInfo" class="warning" hidden><strong>Check your inbox.</strong> Supabase may require you to verify your email before signing in. Open the confirmation link, then return to this page and sign in. Check spam/junk if needed. <button type="button" onclick="cloudResendConfirmation()">Resend confirmation email</button></div>
-</div><div id="cloudChoose" hidden><label>Your clubs</label><select id="cloudClubs"></select><button onclick="cloudOpen()">Open club</button><hr><label>Register a new Toastmasters club</label><input id="cloudName" placeholder="Club name" maxlength="150"><button onclick="cloudCreate()">Create my club</button><p class="muted">To join an existing club, ask its President to invite this email address.</p><button onclick="cloudLogout()">Sign out</button></div><p id="cloudMessage" role="status"></p></div><header class="clubos-header"><div class="cloud-header-row"><div><h1>ClubOS <span style="color:#F2DF74">●</span></h1><div>Toastmasters Club Records · India</div></div><div id="cloudBar" hidden class="cloud-account-shell">
+</div><div id="cloudChoose" hidden><label>Your clubs</label><select id="cloudClubs"></select><button onclick="cloudOpen()">Open club</button><hr><label>Register a new Toastmasters club</label><input id="cloudName" placeholder="Club name" maxlength="150"><button onclick="cloudCreate()">Create my club</button><p class="muted">To join an existing club, ask its President to invite this email address.</p><button onclick="cloudLogout()">Sign out</button></div><p id="cloudMessage" role="status"></p></div><section id="memberReimbursementPortal" class="panel" style="display:none;max-width:680px;margin:24px auto;padding:24px">
+<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><h2 style="margin:0">Member Reimbursement Form</h2><span class="muted">ClubOS</span></div>
+<p class="muted">Submit your expense claim to your club Treasurer. Your request will remain pending until reviewed.</p>
+<form id="publicReimbursementForm">
+<label for="publicReimbClub">Select your Toastmasters club</label><select id="publicReimbClub" required><option value="">Loading clubs…</option></select>
+<label for="publicReimbName">Your full name</label><input id="publicReimbName" maxlength="120" autocomplete="name" required>
+<label for="publicReimbEmail">Email address</label><input id="publicReimbEmail" type="email" maxlength="254" autocomplete="email" required>
+<label for="publicReimbAmount">Amount (INR)</label><input id="publicReimbAmount" type="number" min="0.01" max="1000000" step="0.01" required>
+<label for="publicReimbPurpose">Purpose / expense description</label><textarea id="publicReimbPurpose" rows="4" maxlength="1000" required></textarea>
+<label for="publicReimbDate">Date of expense</label><input id="publicReimbDate" type="date" required>
+<p id="publicReimbMessage" role="status" class="muted" aria-live="polite"></p>
+<div class="actions"><button id="publicReimbSubmit" type="submit">Submit reimbursement</button></div>
+</form>
+<p class="muted" style="font-size:12px">Submitting this form does not guarantee reimbursement. The club Treasurer will review the claim.</p>
+</section>
+<header class="clubos-header"><div class="cloud-header-row"><div><h1>ClubOS <span style="color:#F2DF74">●</span></h1><div>Toastmasters Club Records · India</div></div><div id="cloudBar" hidden class="cloud-account-shell">
 <button id="cloudAccountButton" type="button" class="cloud-account-trigger" onclick="cloudToggleMenu()" aria-label="Open account menu" aria-expanded="false" aria-controls="cloudAccountMenu" title="Account and club settings">
 <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 21c0-4 3-7 7.5-7s7.5 3 7.5 7"/></svg><span class="cloud-avatar-dot" id="cloudAvatarDot"></span></button>
 <div id="cloudAccountMenu" class="cloud-account-menu" hidden>
@@ -1561,4 +1576,28 @@ render=function(){consolidatedBaseRender();if($('eduProject')){eduProjectOptions
  const metrics=linkedTreasurerMetrics();metrics.forEach((v,i)=>{const el=$('artreasurer'+i);if(el){el.value=v;el.readOnly=i!==2;}});const fee=$('artreasurer2');if(fee){const label=fee.parentElement.querySelector('label');if(label)label.textContent='New member fees (INR)';}
 };render();
 
+
+/* Public member reimbursement portal and Treasurer review */
+const reimbursementPortalUrl=()=>window.location.origin+window.location.pathname+'?reimburse=1';
+function copyReimbursementLink(){const u=reimbursementPortalUrl();if(navigator.clipboard?.writeText)navigator.clipboard.writeText(u).then(()=>alert('Member reimbursement link copied')).catch(()=>prompt('Copy this member form link:',u));else prompt('Copy this member form link:',u)}
+async function loadPublicReimbursementPortal(){
+ const portal=$('memberReimbursementPortal');if(!portal)return;
+ document.querySelectorAll('body > header,body > main,body > footer,#cloudGate').forEach(el=>el.style.display='none');
+ portal.style.display='block';document.title='Member Reimbursement Form · ClubOS';
+ const sel=$('publicReimbClub'),msg=$('publicReimbMessage'),btn=$('publicReimbSubmit');
+ try{const clubs=await rpc('clubos_reimbursement_clubs');sel.innerHTML='<option value="">Choose your club</option>'+clubs.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.name)+'</option>').join('');if(!clubs.length)msg.textContent='No clubs are currently available.';}
+ catch(e){sel.innerHTML='<option value="">Unable to load clubs</option>';msg.textContent='Unable to load the club list: '+e.message;btn.disabled=true;return;}
+ $('publicReimbursementForm').addEventListener('submit',async ev=>{ev.preventDefault();msg.textContent='Submitting…';btn.disabled=true;try{await rpc('clubos_reimbursement_submit',{p_club:sel.value,p_name:$('publicReimbName').value.trim(),p_email:$('publicReimbEmail').value.trim(),p_amount:Number($('publicReimbAmount').value),p_purpose:$('publicReimbPurpose').value.trim(),p_expense_date:$('publicReimbDate').value});$('publicReimbursementForm').reset();msg.textContent='Your reimbursement request has been submitted successfully. It is now pending Treasurer review.';}catch(e){msg.textContent='Submission failed: '+e.message;}finally{btn.disabled=false;}});
+}
+async function loadTreasurerReimbursementRequests(){
+ const host=$('treasurerReimbursementRequests');if(!host||!cloudId||cloudRole!=='treasurer')return;
+ host.innerHTML='<p class="muted">Loading member submissions…</p>';
+ try{const rows=await rpc('clubos_reimbursement_pending',{p_club:cloudId});host.innerHTML=rows.length?'<div class="scroll"><table><tr><th>Member</th><th>Amount</th><th>Purpose</th><th>Expense date</th><th>Submitted</th><th>Decision</th></tr>'+rows.map(x=>'<tr><td>'+esc(x.member_name)+'<br><span class="muted">'+esc(x.member_email)+'</span></td><td>'+money(x.amount)+'</td><td>'+esc(x.purpose)+'</td><td>'+esc(x.expense_date)+'</td><td>'+esc(String(x.created_at||'').slice(0,10))+'</td><td><button data-reimb-approve="'+esc(x.id)+'">Approve</button> <button data-reimb-reject="'+esc(x.id)+'" style="background:#9b2c2c">Reject</button></td></tr>').join('')+'</table></div>':'<p class="muted">No pending member reimbursement requests.</p>';
+ host.querySelectorAll('[data-reimb-approve]').forEach(b=>b.onclick=()=>reviewMemberReimbursement(b.dataset.reimbApprove,'approved'));host.querySelectorAll('[data-reimb-reject]').forEach(b=>b.onclick=()=>reviewMemberReimbursement(b.dataset.reimbReject,'rejected'));
+ }catch(e){host.textContent='Unable to load requests: '+e.message;}
+}
+async function reviewMemberReimbursement(id,decision){let note=null;if(decision==='rejected'){note=prompt('Optional reason for rejection (visible only to club administrators):','');if(note===null)return;}if(!confirm(decision==='approved'?'Approve this request and add it to the reimbursement register as Pending?':'Reject this request? It will be removed from the active review queue.'))return;try{await rpc('clubos_reimbursement_review',{p_request:id,p_decision:decision,p_note:note});await cloudReload();alert(decision==='approved'?'Approved and added to the reimbursement register.':'Request rejected and removed from the pending queue.');loadTreasurerReimbursementRequests();}catch(e){alert('Could not process request: '+e.message);}}
+const reimbursementBaseRender=render;
+render=function(){reimbursementBaseRender();const tv=$('treasurerView');if(tv&&cloudRole==='treasurer'){if(!$('treasurerReimbursementRequests'))tv.insertAdjacentHTML('afterbegin','<div class="panel"><h3>Member reimbursement submissions</h3><p class="muted">Review claims submitted through the public member form. Approved claims are added to your reimbursement register with status Pending.</p><div class="actions"><button type="button" onclick="copyReimbursementLink()">Copy member form link</button></div><div id="treasurerReimbursementRequests"><p class="muted">Loading…</p></div></div>');loadTreasurerReimbursementRequests();}};
+if(new URLSearchParams(window.location.search).get('reimburse')==='1')loadPublicReimbursementPortal();
 </script></body></html>

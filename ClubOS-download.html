@@ -1231,7 +1231,7 @@ function ensureShape(d){
  // Upgrade legacy inventory rows where the old form stored quantity in the "unit" field.
  for(const item of d.inventory){
   if(!item||typeof item!=='object')continue;
-  const legacyQty=typeof item.unit==='number'||/^\d+(?:\.\d+)?$/.test(String(item.unit??'').trim())?Number(item.unit):NaN;
+  const legacyQty=typeof item.unit==='number'||/^\\d+(?:\\.\\d+)?$/.test(String(item.unit??'').trim())?Number(item.unit):NaN;
   if(Number.isFinite(legacyQty)&&legacyQty>0){
    if(!(Number(item.openingQty)>0))item.openingQty=legacyQty;
    item.unit='pieces';
@@ -1561,7 +1561,7 @@ function treasurerInventoryPanel(){const items=store.inventory.map(x=>[x.name,x.
 
 
 const cloud=window.supabase?.createClient('https://vbvpelkumghhsotuigtr.supabase.co','sb_publishable_7q_e4bxbof-LmKb3JEtPOg_3EXN1Pnv');
-let cloudId=null,cloudRole=null,cloudRev=0,cloudList=[],cloudQueue=Promise.resolve(),cloudFailed=false,cloudBaseData=null;
+let cloudId=null,cloudRole=null,cloudRev=0,cloudList=[],cloudQueue=Promise.resolve(),cloudFailed=false;
 function cloudMsg(t){$('cloudMessage').textContent=t} function cloudStatus(t){$('cloudStatus').textContent=t}
 async function rpc(n,p={}){if(!cloud)throw Error('Supabase library unavailable; check internet');let {data,error}=await cloud.rpc(n,p);if(error)throw Error(error.message);return data}
 
@@ -1581,8 +1581,8 @@ async function cloudOpen(){try{
  show(activeRole==='president'?'president':activeRole);
  if(activeRole==='president'||activeRole==='treasurer')ensureReimbursementPanel(activeRole);
  }catch(e){cloudId=null;cloudMsg(e.message)}}
-async function cloudReload(){await cloudQueue;if(cloudFailed&&!confirm('Discard unsaved changes and reload server records?'))return;try{let d=await rpc('clubos_read',{p_club:cloudId});const oldInventory=JSON.stringify(d.data?.inventory||[]);store=ensureShape(d.data);cloudBaseData=JSON.parse(JSON.stringify(store));cloudRev=d.revision;cloudFailed=false;loadClub();render();cloudStatus('Loaded from cloud');if(JSON.stringify(store.inventory||[])!==oldInventory)cloudSave()}catch(e){cloudStatus(e.message);throw e}}
-function cloudSave(){if(!cloudId)throw Error('Sign in first');if(cloudFailed)throw Error('Reload cloud records before saving again');const snapshot=JSON.parse(JSON.stringify(store)),id=cloudId;cloudStatus('Saving…');cloudQueue=cloudQueue.then(async()=>{if(cloudFailed)return;try{let payload=snapshot;let base=cloudBaseData?JSON.parse(JSON.stringify(cloudBaseData)):null;let saved=false;for(let attempt=0;attempt<3&&!saved;attempt++){try{cloudRev=await rpc('clubos_save',{p_club:id,p_revision:cloudRev,p_data:payload});saved=true;cloudBaseData=JSON.parse(JSON.stringify(payload));}catch(e){if(!String(e.message||e).includes('Concurrent update')||attempt===2)throw e;const latest=await rpc('clubos_read',{p_club:id});const remote=ensureShape(latest.data);if(!base)throw e;const keys=new Set([...Object.keys(base),...Object.keys(payload),...Object.keys(remote)]);const localChanged=[...keys].filter(k=>JSON.stringify(payload[k])!==JSON.stringify(base[k]));const conflicts=localChanged.filter(k=>JSON.stringify(remote[k])!==JSON.stringify(base[k])&&JSON.stringify(remote[k])!==JSON.stringify(payload[k]));if(conflicts.length)throw Error('Cloud conflict in '+conflicts.join(', ')+'. Your local edits have not been overwritten. Reload cloud records before retrying.');const merged=JSON.parse(JSON.stringify(remote));for(const k of localChanged){if(Object.prototype.hasOwnProperty.call(payload,k))merged[k]=JSON.parse(JSON.stringify(payload[k]));else delete merged[k]}payload=merged;base=JSON.parse(JSON.stringify(remote));cloudRev=latest.revision;if(localChanged.length===0){cloudBaseData=JSON.parse(JSON.stringify(remote));saved=true;}}}cloudStatus('Saved to cloud');}catch(e){cloudFailed=true;cloudStatus('NOT SAVED: '+e.message);alert('Cloud save failed. Your local edits remain on screen. Export a backup if needed, then reload cloud records. '+e.message)}})}
+async function cloudReload(){await cloudQueue;if(cloudFailed&&!confirm('Discard unsaved changes and reload server records?'))return;try{let d=await rpc('clubos_read',{p_club:cloudId});const oldInventory=JSON.stringify(d.data?.inventory||[]);store=ensureShape(d.data);cloudRev=d.revision;cloudFailed=false;loadClub();render();cloudStatus('Loaded from cloud');if(JSON.stringify(store.inventory||[])!==oldInventory)cloudSave()}catch(e){cloudStatus(e.message);throw e}}
+function cloudSave(){if(!cloudId)throw Error('Sign in first');if(cloudFailed)throw Error('Reload cloud records before saving again');let snapshot=JSON.parse(JSON.stringify(store)),id=cloudId;cloudStatus('Saving…');cloudQueue=cloudQueue.then(async()=>{if(cloudFailed)return;try{cloudRev=await rpc('clubos_save',{p_club:id,p_revision:cloudRev,p_data:snapshot});cloudStatus('Saved to cloud')}catch(e){cloudFailed=true;cloudStatus('NOT SAVED: '+e.message);alert('Cloud save failed. Export a backup if needed, then reload. '+e.message)}})}
 function cloudCloseMenu(){ $('cloudAccountMenu').hidden=true;$('cloudAccountButton').setAttribute('aria-expanded','false'); }
 function cloudToggleMenu(){let menu=$('cloudAccountMenu');menu.hidden=!menu.hidden;$('cloudAccountButton').setAttribute('aria-expanded',String(!menu.hidden));}
 function cloudToggleAccountSettings(){let p=$('cloudAccountSettings');p.hidden=!p.hidden;$('cloudInvite').hidden=true;if(!p.hidden)cloud.auth.getUser().then(({data,error})=>{if(!error)$('cloudCurrentEmail').textContent=data.user?.email||'Unknown'});}

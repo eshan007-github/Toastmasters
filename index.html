@@ -1544,12 +1544,7 @@ async function cloudOpen(){try{
  await cloudReload();$('cloudIdentity').textContent=c.name+' · '+c.role;$('cloudInviteButton').hidden=activeRole!=='president';$('cloudInvite').hidden=true;$('cloudAccountSettings').hidden=true;cloudCloseMenu();$('cloudGate').hidden=true;$('cloudBar').hidden=false;document.body.classList.add('cloudReady');
  for(let b of document.querySelectorAll('nav button')){let target=b.getAttribute('onclick')?.match(/show\('([^']+)'\)/)?.[1];b.hidden=activeRole!=='president'&&target!==activeRole&&!(activeRole==='treasurer'&&['calculator','invoices'].includes(target));}
  show(activeRole==='president'?'president':activeRole);
- if(activeRole==='president'||activeRole==='treasurer'){
-  ensureReimbursementPanel('treasurer');
-  if(activeRole==='president')ensureReimbursementPanel('president');
-  await loadTreasurerReimbursementRequests('treasurer');
-  if(activeRole==='president')await loadTreasurerReimbursementRequests('president');
- }
+ if(activeRole==='president'||activeRole==='treasurer')ensureReimbursementPanel(activeRole);
  }catch(e){cloudId=null;cloudMsg(e.message)}}
 async function cloudReload(){await cloudQueue;if(cloudFailed&&!confirm('Discard unsaved changes and reload server records?'))return;try{let d=await rpc('clubos_read',{p_club:cloudId});const oldInventory=JSON.stringify(d.data?.inventory||[]);store=ensureShape(d.data);cloudRev=d.revision;cloudFailed=false;loadClub();render();cloudStatus('Loaded from cloud');if(JSON.stringify(store.inventory||[])!==oldInventory)cloudSave()}catch(e){cloudStatus(e.message);throw e}}
 function cloudSave(){if(!cloudId)throw Error('Sign in first');if(cloudFailed)throw Error('Reload cloud records before saving again');let snapshot=JSON.parse(JSON.stringify(store)),id=cloudId;cloudStatus('Saving…');cloudQueue=cloudQueue.then(async()=>{if(cloudFailed)return;try{cloudRev=await rpc('clubos_save',{p_club:id,p_revision:cloudRev,p_data:snapshot});cloudStatus('Saved to cloud')}catch(e){cloudFailed=true;cloudStatus('NOT SAVED: '+e.message);alert('Cloud save failed. Export a backup if needed, then reload. '+e.message)}})}
@@ -1690,46 +1685,55 @@ async function loadPublicReimbursementCertificate(id){
  if(button){button.textContent='Download acceptance certificate (PDF)';button.disabled=false;button.onclick=()=>printReimbursementAcknowledgement(details,true);}
  }catch(e){msg.textContent=e.message; if(form)form.style.display='block';}
 }
+const reimbursementLoads={};
+async function reimbursementWithTimeout(promise,label,ms=15000){
+ let timer;try{return await Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(label+' timed out. Check your connection and retry.')),ms)})])}finally{clearTimeout(timer)}
+}
 async function loadTreasurerReimbursementRequests(targetRole=cloudRole){
  const active=String(targetRole||cloudRole||'').trim().toLowerCase();
  const host=$(active+'ReimbursementPending')||$('treasurerReimbursementRequests');
  const approvedHost=$(active+'ReimbursementApproved')||$('treasurerReimbursementApproved');
  if(!host||!cloudId||!['treasurer','president'].includes(active))return;
- host.innerHTML='<p class="muted">Loading member submissions…</p>';
- if(approvedHost)approvedHost.innerHTML='<p class="muted">Loading approved requests…</p>';
- try{
-  const rows=await rpc('clubos_reimbursement_pending',{p_club:cloudId});
-  let pendingHtmlRows=[];
-  for(const x of rows){
-   let qrUrl='';
-   if(x.qr_image_path){
-    const qr=await cloud.storage.from('clubos-reimbursement-qr').createSignedUrl(x.qr_image_path,3600);
-    qrUrl=qr?.data?.signedUrl||'';
-   }
-   pendingHtmlRows.push('<tr><td>'+esc(x.member_name)+'<br><span class="muted">'+esc(x.member_email)+'</span></td><td>'+money(x.amount)+'</td><td>'+esc(x.purpose)+'</td><td>'+esc(x.expense_date)+'</td><td>'+esc(String(x.created_at||'').slice(0,10))+'</td><td>'+(x.member_upi_id?'<div>'+esc(x.member_upi_id)+'</div>':'<span class="muted">No UPI ID</span>')+(qrUrl?'<a href="'+esc(qrUrl)+'" target="_blank" rel="noopener">View QR screenshot</a>':x.qr_image_path?'<span class="muted">QR unavailable</span>':'<span class="muted">No QR uploaded</span>')+'</td><td><button data-reimb-approve="'+esc(x.id)+'">Approve</button> <button data-reimb-reject="'+esc(x.id)+'" style="background:#9b2c2c">Reject</button></td></tr>');
-  }
-  host.innerHTML=rows.length?'<div class="scroll"><table><thead><tr><th>Member</th><th>Amount</th><th>Purpose</th><th>Expense date</th><th>Submitted</th><th>UPI / QR</th><th>Decision</th></tr></thead><tbody>'+pendingHtmlRows.join('')+'</tbody></table></div>':'<p class="muted">No pending member reimbursement requests.</p>';
-  host.querySelectorAll('[data-reimb-approve]').forEach(b=>b.onclick=()=>reviewMemberReimbursement(b.dataset.reimbApprove,'approved'));
-  host.querySelectorAll('[data-reimb-reject]').forEach(b=>b.onclick=()=>reviewMemberReimbursement(b.dataset.reimbReject,'rejected'));
-  if(approvedHost){
-   const approved=await rpc('clubos_reimbursement_approved',{p_club:cloudId});
-   let approvedHtmlRows=[];
-   for(const x of approved){
+ if(reimbursementLoads[active])return reimbursementLoads[active];
+ const run=(async()=>{
+  host.innerHTML='<p class="muted">Loading member submissions…</p>';
+  if(approvedHost)approvedHost.innerHTML='<p class="muted">Loading approved requests…</p>';
+  const retry='<button type="button" onclick="loadTreasurerReimbursementRequests(\''+active+'\')">Retry loading reimbursements</button>';
+  try{
+   const rows=await reimbursementWithTimeout(rpc('clubos_reimbursement_pending',{p_club:cloudId}),'Pending reimbursement request');
+   if(!Array.isArray(rows))throw new Error('Unexpected response while loading pending requests.');
+   const pendingHtmlRows=[];
+   for(const x of rows){
     let qrUrl='';
     if(x.qr_image_path){
-     const qr=await cloud.storage.from('clubos-reimbursement-qr').createSignedUrl(x.qr_image_path,3600);
-     qrUrl=qr?.data?.signedUrl||'';
+     try{const qr=await reimbursementWithTimeout(cloud.storage.from('clubos-reimbursement-qr').createSignedUrl(x.qr_image_path,3600),'QR screenshot link');qrUrl=qr?.data?.signedUrl||''}catch(_){}
     }
-    approvedHtmlRows.push('<tr><td>'+esc(x.member_name)+'<br><span class="muted">'+esc(x.member_email)+'</span></td><td>'+money(x.amount)+'</td><td>'+esc(String(x.reviewed_at||'').slice(0,10))+'</td><td>'+(x.member_upi_id?'<div>'+esc(x.member_upi_id)+'</div>':'<span class="muted">No UPI ID</span>')+(qrUrl?'<a href="'+esc(qrUrl)+'" target="_blank" rel="noopener">View QR screenshot</a>':x.qr_image_path?'<span class="muted">QR unavailable</span>':'<span class="muted">No QR uploaded</span>')+'</td><td><button data-reimb-cert="'+esc(x.id)+'">Download acceptance certificate</button> <button data-reimb-link="'+esc(x.id)+'">Copy member certificate link</button></td></tr>');
+    pendingHtmlRows.push('<tr><td>'+esc(x.member_name)+'<br><span class="muted">'+esc(x.member_email)+'</span></td><td>'+money(x.amount)+'</td><td>'+esc(x.purpose)+'</td><td>'+esc(x.expense_date)+'</td><td>'+esc(String(x.created_at||'').slice(0,10))+'</td><td>'+(x.member_upi_id?'<div>'+esc(x.member_upi_id)+'</div>':'<span class="muted">No UPI ID</span>')+(qrUrl?'<a href="'+esc(qrUrl)+'" target="_blank" rel="noopener">View QR screenshot</a>':x.qr_image_path?'<span class="muted">QR unavailable</span>':'<span class="muted">No QR uploaded</span>')+'</td><td><button data-reimb-approve="'+esc(x.id)+'">Approve</button> <button data-reimb-reject="'+esc(x.id)+'" style="background:#9b2c2c">Reject</button></td></tr>');
    }
-   approvedHost.innerHTML=approved.length?'<div class="scroll"><table><thead><tr><th>Member</th><th>Amount</th><th>Accepted</th><th>UPI / QR</th><th>Certificates / sharing</th></tr></thead><tbody>'+approvedHtmlRows.join('')+'</tbody></table></div>':'<p class="muted">No approved requests yet.</p>';
-   approvedHost.querySelectorAll('[data-reimb-cert]').forEach(b=>b.onclick=()=>{const x=approved.find(r=>r.id===b.dataset.reimbCert);if(x)printReimbursementAcknowledgement({club:store.club?.name,name:x.member_name,amount:x.amount,purpose:x.purpose,expenseDate:x.expense_date,submittedAt:new Date(x.created_at).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'}),reviewedAt:new Date(x.reviewed_at).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'}),referenceId:x.id},true)});
-   approvedHost.querySelectorAll('[data-reimb-link]').forEach(b=>b.onclick=()=>copyReimbursementCertificateLink(b.dataset.reimbLink));
+   host.innerHTML=rows.length?'<div class="scroll"><table><thead><tr><th>Member</th><th>Amount</th><th>Purpose</th><th>Expense date</th><th>Submitted</th><th>UPI / QR</th><th>Decision</th></tr></thead><tbody>'+pendingHtmlRows.join('')+'</tbody></table></div>':'<p class="muted">No pending member reimbursement requests.</p>';
+   host.querySelectorAll('[data-reimb-approve]').forEach(b=>b.onclick=()=>reviewMemberReimbursement(b.dataset.reimbApprove,'approved'));
+   host.querySelectorAll('[data-reimb-reject]').forEach(b=>b.onclick=()=>reviewMemberReimbursement(b.dataset.reimbReject,'rejected'));
+   if(approvedHost){
+    const approved=await reimbursementWithTimeout(rpc('clubos_reimbursement_approved',{p_club:cloudId}),'Approved reimbursement request');
+    if(!Array.isArray(approved))throw new Error('Unexpected response while loading approved requests.');
+    const approvedHtmlRows=[];
+    for(const x of approved){
+     let qrUrl='';
+     if(x.qr_image_path){try{const qr=await reimbursementWithTimeout(cloud.storage.from('clubos-reimbursement-qr').createSignedUrl(x.qr_image_path,3600),'QR screenshot link');qrUrl=qr?.data?.signedUrl||''}catch(_){}}
+     approvedHtmlRows.push('<tr><td>'+esc(x.member_name)+'<br><span class="muted">'+esc(x.member_email)+'</span></td><td>'+money(x.amount)+'</td><td>'+esc(String(x.reviewed_at||'').slice(0,10))+'</td><td>'+(x.member_upi_id?'<div>'+esc(x.member_upi_id)+'</div>':'<span class="muted">No UPI ID</span>')+(qrUrl?'<a href="'+esc(qrUrl)+'" target="_blank" rel="noopener">View QR screenshot</a>':x.qr_image_path?'<span class="muted">QR unavailable</span>':'<span class="muted">No QR uploaded</span>')+'</td><td><button data-reimb-cert="'+esc(x.id)+'">Download acceptance certificate</button> <button data-reimb-link="'+esc(x.id)+'">Copy member certificate link</button></td></tr>');
+    }
+    approvedHost.innerHTML=approved.length?'<div class="scroll"><table><thead><tr><th>Member</th><th>Amount</th><th>Accepted</th><th>UPI / QR</th><th>Certificates / sharing</th></tr></thead><tbody>'+approvedHtmlRows.join('')+'</tbody></table></div>':'<p class="muted">No approved requests yet.</p>';
+    approvedHost.querySelectorAll('[data-reimb-cert]').forEach(b=>b.onclick=()=>{const x=approved.find(r=>r.id===b.dataset.reimbCert);if(x)printReimbursementAcknowledgement({club:store.club?.name,name:x.member_name,amount:x.amount,purpose:x.purpose,expenseDate:x.expense_date,submittedAt:new Date(x.created_at).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'}),reviewedAt:new Date(x.reviewed_at).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'}),referenceId:x.id},true)});
+    approvedHost.querySelectorAll('[data-reimb-link]').forEach(b=>b.onclick=()=>copyReimbursementCertificateLink(b.dataset.reimbLink));
+   }
+  }catch(e){
+   const msg=esc(e?.message||String(e));
+   host.innerHTML='<p class="muted">Could not load pending reimbursements: '+msg+'</p>'+retry;
+   if(approvedHost)approvedHost.innerHTML='<p class="muted">Could not load approved reimbursements: '+msg+'</p>'+retry;
   }
- }catch(e){
-  host.innerHTML='<p class="muted">Unable to load reimbursement requests: '+esc(e.message)+'</p>';
-  if(approvedHost)approvedHost.innerHTML='<p class="muted">Unable to load approved requests: '+esc(e.message)+'</p>';
- }
+ })();
+ reimbursementLoads[active]=run;
+ try{await run}finally{delete reimbursementLoads[active]}
 }
 async function reviewMemberReimbursement(id,decision){let note=null;if(decision==='rejected'){note=prompt('Optional reason for rejection (visible only to club administrators):','');if(note===null)return;}if(!confirm(decision==='approved'?'Approve this request and add it to the reimbursement register as Pending?':'Reject this request? It will be removed from the active review queue.'))return;try{await rpc('clubos_reimbursement_review',{p_request:id,p_decision:decision,p_note:note});await cloudReload();alert(decision==='approved'?'Approved and added to the reimbursement register.':'Request rejected and removed from the pending queue.');loadTreasurerReimbursementRequests();}catch(e){alert('Could not process request: '+e.message);}}
 function ensureReimbursementPanel(role){
@@ -1748,6 +1752,15 @@ render=function(){
  if(role==='president'||role==='treasurer'){
   ensureReimbursementPanel('treasurer');
   if(role==='president')ensureReimbursementPanel('president');
+ }
+};
+const reimbursementBaseShow=show;
+show=function(viewId){
+ reimbursementBaseShow(viewId);
+ const role=String(cloudRole||'').trim().toLowerCase();
+ if(role==='president'||role==='treasurer'){
+  const panelRole=viewId==='treasurer'?'treasurer':viewId==='president'?'president':null;
+  if(panelRole){ensureReimbursementPanel(panelRole);loadTreasurerReimbursementRequests(panelRole)}
  }
 };
 if(new URLSearchParams(window.location.search).get('reimburse')==='1'){loadPublicReimbursementPortal().then(()=>{const cert=new URLSearchParams(window.location.search).get('certificate');if(cert)loadPublicReimbursementCertificate(cert);});}

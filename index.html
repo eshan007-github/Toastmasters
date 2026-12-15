@@ -1712,7 +1712,7 @@ const votingCategoryDefs=[
 const votingLink=t=>window.location.origin+window.location.pathname+'?vote='+encodeURIComponent(t);
 function votingPanelMarkup(){
  const meetings=(store.meetings||[]).map((m,i)=>'<option value="'+i+'">'+esc('Meeting '+m.number+' · '+m.date+' · '+m.theme)+'</option>').join('');
- return '<div class="panel" id="secretaryVotingPanel"><h3>Meeting role-player voting</h3><p class="muted">Select a saved meeting from the VPE meeting register. Meeting details, role players, speakers and evaluators are filled automatically. Add Table Topics speakers in the VPE register before creating the vote.</p><label for="voteSourceMeeting">VPE meeting register</label><select id="voteSourceMeeting" onchange="loadVotingFromVPEMeeting(this.value)"><option value="">Select a saved VPE meeting</option>'+meetings+'</select><div class="grid"><div><label for="voteMeetingTitle">Meeting title / number</label><input id="voteMeetingTitle" maxlength="120" readonly></div><div><label for="voteMeetingDate">Meeting date</label><input id="voteMeetingDate" type="date" readonly></div></div>'+votingCategoryDefs.map(([k,title,desc])=>'<div style="margin-top:12px"><label for="voteRoster_'+k+'">'+title+'</label><textarea id="voteRoster_'+k+'" rows="3" readonly placeholder="Select a VPE meeting first"></textarea><p class="muted" style="font-size:12px;margin:3px 0">'+desc+'</p></div>').join('')+'<div class="actions"><button type="button" onclick="createMeetingVoting()">Create voting draft</button><button type="button" onclick="clearMeetingVotingForm()">Clear form</button><button type="button" onclick="loadSecretaryVotings()">Refresh results</button></div><div id="secretaryVotingList"><p class="muted">Loading meeting votings…</p></div></div>';
+ return '<div class="panel" id="secretaryVotingPanel"><h3>Meeting role-player voting</h3><p class="muted">Select a saved meeting from the VPE meeting register. Meeting details, role players, speakers and evaluators are filled automatically.</p><label for="voteSourceMeeting">VPE meeting register</label><select id="voteSourceMeeting" onchange="loadVotingFromVPEMeeting(this.value)"><option value="">Select a saved VPE meeting</option>'+meetings+'</select><div class="grid"><div><label for="voteMeetingTitle">Meeting title / number</label><input id="voteMeetingTitle" maxlength="120" readonly></div><div><label for="voteMeetingDate">Meeting date</label><input id="voteMeetingDate" type="date" readonly></div></div>'+votingCategoryDefs.filter(([k])=>k!=="table_topics").map(([k,title,desc])=>'<div style="margin-top:12px"><label for="voteRoster_'+k+'">'+title+'</label><textarea id="voteRoster_'+k+'" rows="3" readonly placeholder="Select a VPE meeting first"></textarea><p class="muted" style="font-size:12px;margin:3px 0">'+desc+'</p></div>').join('')+'<div style="margin-top:12px"><label>Best Table Topics Speaker</label><p class="muted" style="font-size:12px">Select each Table Topics participant from the member dropdown. Use Add Table Topic Speaker to add more nominees.</p><div id="voteTableTopicRows"></div><div class="actions"><button type="button" onclick="addVotingTableTopicSpeaker()">+ Add Table Topic Speaker</button></div></div><div class="actions"><button type="button" onclick="createMeetingVoting()">Create voting draft</button><button type="button" onclick="clearMeetingVotingForm()">Clear form</button><button type="button" onclick="loadSecretaryVotings()">Refresh results</button></div><div id="secretaryVotingList"><p class="muted">Loading meeting votings…</p></div></div>';
 }
 function votingCandidatesFromVPE(m){
  const names=a=>[...new Set((a||[]).map(x=>nm(x)).filter(Boolean))];
@@ -1722,17 +1722,36 @@ function votingCandidatesFromVPE(m){
 function loadVotingFromVPEMeeting(index){
  const m=index===''?null:(store.meetings||[])[Number(index)];
  window.clubosSelectedVPEMeeting=m||null;
- if(!m){fillVotingMeeting(null);return;}
+ if(!m){fillVotingMeeting(null);renderVotingTableTopicRows([]);return;}
  const categories=votingCandidatesFromVPE(m);
  fillVotingMeeting({title:'Meeting '+m.number+' — '+m.theme,date:m.date,categories});
+ renderVotingTableTopicRows(m.tableTopics||[]);
 }
+function renderVotingTableTopicRows(selected=[]){
+ const host=$('voteTableTopicRows');if(!host)return;
+ host.innerHTML='';
+ (selected||[]).forEach(v=>addVotingTableTopicSpeaker(v));
+}
+function addVotingTableTopicSpeaker(selected=''){
+ const host=$('voteTableTopicRows');if(!host)return;
+ const id='voteTT'+Math.random().toString(36).slice(2);
+ const wrap=document.createElement('div');wrap.className='grid voting-tt-row';wrap.dataset.id=id;
+ wrap.innerHTML='<div><label>Table Topics speaker</label>'+pick(id,selected)+'</div><button type="button" onclick="this.parentElement.remove()">Remove</button>';
+ host.appendChild(wrap);
+}
+
 function readVotingMeeting(){
  const source=window.clubosSelectedVPEMeeting;
  if(!source)throw Error('Select a meeting from the VPE meeting register first.');
  const title=$('voteMeetingTitle').value.trim(),date=$('voteMeetingDate').value,categories={};
  for(const [k,label] of votingCategoryDefs){
-  const unique=[...new Set(($('voteRoster_'+k).value||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean))];
-  if(!unique.length)throw Error('The VPE meeting register has no nominees for '+label+'. Complete the VPE meeting roster and select the meeting again.');
+  let unique;
+  if(k==='table_topics'){
+   unique=[...new Set([...document.querySelectorAll('#voteTableTopicRows .voting-tt-row')].map(e=>meetingValue(e.dataset.id)).map(v=>v?nm(v):'').filter(Boolean))];
+  }else{
+   unique=[...new Set(($('voteRoster_'+k).value||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean))];
+  }
+  if(!unique.length)throw Error('Add at least one nominee under '+label+'.');
   if(unique.length>100||unique.some(n=>n.length>120))throw Error('Each category can have up to 100 names; each name must be 120 characters or fewer.');
   categories[k]=unique;
  }
@@ -1740,9 +1759,9 @@ function readVotingMeeting(){
 }
 function fillVotingMeeting(m){
  $('voteMeetingTitle').value=m?.title||'';$('voteMeetingDate').value=m?.date||'';
- for(const [k] of votingCategoryDefs)$('voteRoster_'+k).value=(m?.categories?.[k]||[]).join('\n');
+ for(const [k] of votingCategoryDefs)if(k!=='table_topics')$('voteRoster_'+k).value=(m?.categories?.[k]||[]).join('\n');
 }
-function clearMeetingVotingForm(){window.clubosSelectedVPEMeeting=null;if($('voteSourceMeeting'))$('voteSourceMeeting').value='';fillVotingMeeting(null);const btn=$('secretaryVotingPanel')?.querySelector('.actions button');if(btn){btn.textContent='Create voting draft';btn.onclick=createMeetingVoting;}window.clubosEditingVotingId=null;}
+function clearMeetingVotingForm(){window.clubosSelectedVPEMeeting=null;if($('voteSourceMeeting'))$('voteSourceMeeting').value='';fillVotingMeeting(null);renderVotingTableTopicRows([]);const btn=$('secretaryVotingPanel')?.querySelector('.actions button');if(btn){btn.textContent='Create voting draft';btn.onclick=createMeetingVoting;}window.clubosEditingVotingId=null;}
 async function createMeetingVoting(){
  if(!cloudId||!['secretary','president'].includes(String(cloudRole||'')))return alert('Only the Secretary or President can create meeting voting.');
  try{const meeting=readVotingMeeting();const result=await rpc('clubos_voting_manage',{p_club:cloudId,p_action:'create',p_meeting:meeting});fillVotingMeeting(meeting);await loadSecretaryVotings();alert('Voting draft created. Review the roster below, then open the voting when the meeting is ready.');}

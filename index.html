@@ -31,7 +31,14 @@
 <div class="actions"><button id="cloudSubmitButton" type="submit">Sign in</button><button id="cloudForgotButton" type="button" onclick="cloudForgotPassword()">Forgot password?</button></div>
 </form>
 <div id="cloudConfirmInfo" class="warning" hidden><strong>Check your inbox.</strong> Supabase may require you to verify your email before signing in. Open the confirmation link, then return to this page and sign in. Check spam/junk if needed. <button type="button" onclick="cloudResendConfirmation()">Resend confirmation email</button></div>
-</div><div id="cloudChoose" hidden><label>Your clubs</label><select id="cloudClubs"></select><button onclick="cloudOpen()">Open club</button><hr><label>Register a new Toastmasters club</label><input id="cloudName" placeholder="Club name" maxlength="150"><button onclick="cloudCreate()">Create my club</button><p class="muted">To join an existing club, ask its President to invite this email address.</p><button onclick="cloudLogout()">Sign out</button></div><p id="cloudMessage" role="status"></p></div><section id="memberReimbursementPortal" class="panel" style="display:none;max-width:680px;margin:24px auto;padding:24px">
+</div><div id="cloudChoose" hidden><label>Your clubs</label><select id="cloudClubs"></select><button onclick="cloudOpen()">Open club</button><hr><label>Register a new Toastmasters club</label><input id="cloudName" placeholder="Club name" maxlength="150"><button onclick="cloudCreate()">Create my club</button><p class="muted">To join an existing club, ask its President to invite this email address.</p><button onclick="cloudLogout()">Sign out</button></div><p id="cloudMessage" role="status"></p></div><section id="meetingVotingPortal" class="panel" style="display:none;max-width:760px;margin:24px auto;padding:24px">
+<h2>Meeting Awards Voting</h2><p id="publicVoteMeeting" class="muted"></p><p id="publicVoteStatus" class="muted"></p>
+<form id="publicMeetingVoteForm">
+<label for="voteVoterName">Your full name</label><input id="voteVoterName" required maxlength="120" autocomplete="name">
+<label for="voteVoterEmail">Your email address</label><input id="voteVoterEmail" type="email" required maxlength="254" autocomplete="email">
+<div id="publicVoteCategories"></div><button id="publicVoteSubmit" type="submit">Submit my votes</button><p id="publicVoteMessage" role="status" class="muted"></p>
+</form></section>
+<section id="memberReimbursementPortal" class="panel" style="display:none;max-width:680px;margin:24px auto;padding:24px">
 <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><h2 style="margin:0">Member Reimbursement Form</h2><span class="muted">ClubOS</span></div>
 <p class="muted">Submit your expense claim to your club Treasurer. Your request will remain pending until reviewed.</p>
 <form id="publicReimbursementForm">
@@ -1692,6 +1699,95 @@ render=function(){consolidatedBaseRender();if($('eduProject')){eduProjectOptions
 };render();
 
 
+
+/* Secretary meeting voting */
+const votingCategoryDefs=[
+ ['role_player','Best Role Player','TMOD, General Evaluator and Table Topics Master / TTM role players'],
+ ['tagl','Best TAGL Role Player','Timer, Ah-Counter, Grammarian and Listener'],
+ ['speaker','Best Speaker','All prepared speakers in this meeting'],
+ ['evaluator','Best Evaluator','All evaluators in this meeting'],
+ ['table_topics','Best Table Topics Speaker','All Table Topics speakers in this meeting']
+];
+const votingLink=t=>window.location.origin+window.location.pathname+'?vote='+encodeURIComponent(t);
+function votingPanelMarkup(){
+ return '<div class="panel" id="secretaryVotingPanel"><h3>Meeting role-player voting</h3><p class="muted">Prepare or update the meeting roster, then create a voting link. Once opened, the roster is locked.</p><div class="grid"><div><label for="voteMeetingTitle">Meeting title / number</label><input id="voteMeetingTitle" maxlength="120" placeholder="e.g. Meeting 245"></div><div><label for="voteMeetingDate">Meeting date</label><input id="voteMeetingDate" type="date" value="'+vpmCurrentDate()+'"></div></div>'+votingCategoryDefs.map(([k,title,desc])=>'<div style="margin-top:12px"><label for="voteRoster_'+k+'">'+title+'</label><textarea id="voteRoster_'+k+'" rows="3" placeholder="Enter one name per line"></textarea><p class="muted" style="font-size:12px;margin:3px 0">'+desc+'</p></div>').join('')+'<div class="actions"><button type="button" onclick="createMeetingVoting()">Create voting draft</button><button type="button" onclick="clearMeetingVotingForm()">Clear form</button></div><div id="secretaryVotingList"><p class="muted">Loading meeting votings…</p></div></div>';
+}
+function readVotingMeeting(){
+ const title=$('voteMeetingTitle').value.trim(),date=$('voteMeetingDate').value;
+ if(!title)throw Error('Enter the meeting title or number.');
+ if(!date)throw Error('Select the meeting date.');
+ const categories={};
+ for(const [k,label] of votingCategoryDefs){
+  const names=$('voteRoster_'+k).value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+  const unique=[...new Set(names)];
+  if(!unique.length)throw Error('Add at least one name under '+label+'.');
+  if(unique.length>100||unique.some(n=>n.length>120))throw Error('Each category can have up to 100 names; each name must be 120 characters or fewer.');
+  categories[k]=unique;
+ }
+ return {title,date,categories};
+}
+function fillVotingMeeting(m){
+ $('voteMeetingTitle').value=m?.title||'';$('voteMeetingDate').value=m?.date||vpmCurrentDate();
+ for(const [k] of votingCategoryDefs)$('voteRoster_'+k).value=(m?.categories?.[k]||[]).join('\n');
+}
+function clearMeetingVotingForm(){fillVotingMeeting(null);}
+async function createMeetingVoting(){
+ if(!cloudId||!['secretary','president'].includes(String(cloudRole||'')))return alert('Only the Secretary or President can create meeting voting.');
+ try{const meeting=readVotingMeeting();const result=await rpc('clubos_voting_manage',{p_club:cloudId,p_action:'create',p_meeting:meeting});fillVotingMeeting(meeting);await loadSecretaryVotings();alert('Voting draft created. Review the roster below, then open the voting when the meeting is ready.');}
+ catch(e){alert('Could not create voting: '+e.message);}
+}
+async function updateMeetingVoting(id){
+ try{const meeting=readVotingMeeting();await rpc('clubos_voting_manage',{p_club:cloudId,p_action:'update',p_id:id,p_meeting:meeting});await loadSecretaryVotings();alert('Meeting roster updated.');}
+ catch(e){alert('Could not update the draft: '+e.message);}
+}
+async function votingAction(id,action){
+ try{const r=await rpc('clubos_voting_manage',{p_club:cloudId,p_action:action,p_id:id});await loadSecretaryVotings();if(action==='open')alert('Voting is now open. Share the link with members.');}
+ catch(e){alert('Voting update failed: '+e.message);}
+}
+async function loadSecretaryVotings(){
+ const host=$('secretaryVotingList');if(!host||!cloudId||!['secretary','president'].includes(String(cloudRole||'')))return;
+ host.innerHTML='<p class="muted">Loading meeting votings…</p>';
+ try{
+  const rows=await rpc('clubos_voting_manage',{p_club:cloudId,p_action:'list'});
+  host.innerHTML='<h3 style="margin-top:24px">Meeting voting links</h3>'+(rows||[]).map(v=>{
+   const m=v.meeting||{},status=String(v.status||'draft'),url=votingLink(v.token);
+   const results=v.results||{};
+   const summary=votingCategoryDefs.map(([k,label])=>{const a=results[k]||[];return '<div><b>'+esc(label)+':</b> '+(a.length?a.map(x=>esc(x.name)+' ('+x.votes+')').join(', '):'No votes yet')+'</div>';}).join('');
+   return '<div class="panel" style="margin-top:10px"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><b>'+esc(m.title||'Meeting')+' · '+esc(m.date||'')+'</b><span class="badge">'+esc(status.toUpperCase())+'</span></div><p class="muted">'+(m.categories?.speaker||[]).length+' speakers · '+(m.categories?.evaluator||[]).length+' evaluators · '+(m.categories?.table_topics||[]).length+' Table Topics speakers</p><p><input readonly value="'+esc(url)+'" aria-label="Voting link" style="width:100%"></p><div class="actions"><button type="button" onclick="copyMeetingVotingLink(\''+esc(v.token)+'\')">Copy voting link</button>'+(status==='draft'?'<button type="button" onclick="loadVotingDraftIntoForm(\''+v.id+'\')">Edit roster</button><button type="button" onclick="votingAction(\''+v.id+'\',\'open\')">Start voting</button>':'')+(status==='open'?'<button type="button" onclick="votingAction(\''+v.id+'\',\'close\')">Close voting</button>':'')+'</div><details style="margin-top:12px"><summary>View live results</summary><div style="margin-top:8px">'+summary+'</div></details></div>';
+  }).join('')||'<p class="muted">No meeting voting links created yet.</p>';
+  window.clubosVotingCache=rows||[];
+ }catch(e){host.innerHTML='<p class="muted">Unable to load voting links: '+esc(e.message)+'</p>';}
+}
+function loadVotingDraftIntoForm(id){const v=(window.clubosVotingCache||[]).find(x=>x.id===id);if(!v)return;fillVotingMeeting(v.meeting);window.clubosEditingVotingId=id;const btn=$('secretaryVotingPanel')?.querySelector('button[onclick="createMeetingVoting()"]');if(btn){btn.textContent='Save changes to draft';btn.onclick=()=>updateMeetingVoting(id);} $('secretaryVotingPanel')?.scrollIntoView({behavior:'smooth',block:'start'});}
+function copyMeetingVotingLink(token){const url=votingLink(token);if(navigator.clipboard?.writeText)navigator.clipboard.writeText(url).then(()=>alert('Meeting voting link copied')).catch(()=>prompt('Copy this voting link:',url));else prompt('Copy this voting link:',url);}
+const secretaryVotingBaseRender=render;
+render=function(){
+ secretaryVotingBaseRender();
+ const role=String(cloudRole||'').toLowerCase();
+ if((role==='secretary'||role==='president')&&$('secretaryView')){
+  $('secretaryView').insertAdjacentHTML('beforeend',votingPanelMarkup());
+  loadSecretaryVotings();
+ }
+};
+async function loadPublicMeetingVoting(token){
+ const portal=$('meetingVotingPortal');if(!portal)return;
+ document.querySelectorAll('body > header,body > main,body > footer,#cloudGate').forEach(el=>el.style.display='none');
+ portal.style.display='block';document.title='Meeting Awards Voting · ClubOS';
+ const msg=$('publicVoteMessage'),form=$('publicMeetingVoteForm');
+ try{
+  const data=await rpc('clubos_voting_public',{p_token:token}),m=data.meeting||{};
+  $('publicVoteMeeting').textContent=(m.title||'Meeting')+' · '+(m.date||'');
+  $('publicVoteStatus').textContent=data.status==='open'?'Voting is open. Submit one vote in each category.':'This voting link is '+String(data.status||'unavailable')+'.';
+  if(data.status!=='open'){form.style.display='none';return;}
+  $('publicVoteCategories').innerHTML=votingCategoryDefs.map(([k,label])=>'<div style="margin:18px 0"><label for="publicVote_'+k+'">'+esc(label)+'</label><select id="publicVote_'+k+'" required><option value="">Select one</option>'+((m.categories?.[k]||[]).map(n=>'<option value="'+esc(n)+'">'+esc(n)+'</option>').join(''))+'</select></div>').join('');
+  form.addEventListener('submit',async ev=>{
+   ev.preventDefault();const btn=$('publicVoteSubmit');btn.disabled=true;msg.textContent='Submitting vote…';
+   try{const selections={};for(const [k] of votingCategoryDefs)selections[k]=$('publicVote_'+k).value;if(Object.values(selections).some(x=>!x))throw Error('Please select one nominee in every category.');await rpc('clubos_voting_submit',{p_token:token,p_name:$('voteVoterName').value.trim(),p_email:$('voteVoterEmail').value.trim(),p_selections:selections});form.style.display='none';msg.textContent='Your votes have been submitted. Thank you!';}
+   catch(e){msg.textContent='Vote not submitted: '+e.message;btn.disabled=false;}
+  });
+ }catch(e){msg.textContent='Unable to load this voting link: '+e.message;form.style.display='none';}
+}
+
 /* Public member reimbursement portal and Treasurer review */
 const reimbursementPortalUrl=()=>window.location.origin+window.location.pathname+'?reimburse=1';
 function copyReimbursementLink(){const u=reimbursementPortalUrl();if(navigator.clipboard?.writeText)navigator.clipboard.writeText(u).then(()=>alert('Member reimbursement link copied')).catch(()=>prompt('Copy this member form link:',u));else prompt('Copy this member form link:',u)}
@@ -1827,5 +1923,6 @@ show=function(viewId){
   if(panelRole){ensureReimbursementPanel(panelRole);loadTreasurerReimbursementRequests(panelRole)}
  }
 };
+if(new URLSearchParams(window.location.search).get('vote')){loadPublicMeetingVoting(new URLSearchParams(window.location.search).get('vote'));}
 if(new URLSearchParams(window.location.search).get('reimburse')==='1'){loadPublicReimbursementPortal().then(()=>{const cert=new URLSearchParams(window.location.search).get('certificate');if(cert)loadPublicReimbursementCertificate(cert);});}
 </script></body></html>

@@ -1730,14 +1730,14 @@ function fillVotingMeeting(m){
  $('voteMeetingTitle').value=m?.title||'';$('voteMeetingDate').value=m?.date||vpmCurrentDate();
  for(const [k] of votingCategoryDefs)$('voteRoster_'+k).value=(m?.categories?.[k]||[]).join('\n');
 }
-function clearMeetingVotingForm(){fillVotingMeeting(null);}
+function clearMeetingVotingForm(){fillVotingMeeting(null);const btn=$('secretaryVotingPanel')?.querySelector('.actions button');if(btn){btn.textContent='Create voting draft';btn.onclick=createMeetingVoting;}window.clubosEditingVotingId=null;}
 async function createMeetingVoting(){
  if(!cloudId||!['secretary','president'].includes(String(cloudRole||'')))return alert('Only the Secretary or President can create meeting voting.');
  try{const meeting=readVotingMeeting();const result=await rpc('clubos_voting_manage',{p_club:cloudId,p_action:'create',p_meeting:meeting});fillVotingMeeting(meeting);await loadSecretaryVotings();alert('Voting draft created. Review the roster below, then open the voting when the meeting is ready.');}
  catch(e){alert('Could not create voting: '+e.message);}
 }
 async function updateMeetingVoting(id){
- try{const meeting=readVotingMeeting();await rpc('clubos_voting_manage',{p_club:cloudId,p_action:'update',p_id:id,p_meeting:meeting});await loadSecretaryVotings();alert('Meeting roster updated.');}
+ try{const meeting=readVotingMeeting();await rpc('clubos_voting_manage',{p_club:cloudId,p_action:'update',p_id:id,p_meeting:meeting});await loadSecretaryVotings();const btn=$('secretaryVotingPanel')?.querySelector('.actions button');if(btn){btn.textContent='Create voting draft';btn.onclick=createMeetingVoting;}window.clubosEditingVotingId=null;alert('Meeting roster updated.');}
  catch(e){alert('Could not update the draft: '+e.message);}
 }
 async function votingAction(id,action){

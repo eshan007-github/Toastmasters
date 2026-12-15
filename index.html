@@ -34,9 +34,10 @@
 </div><div id="cloudChoose" hidden><label>Your clubs</label><select id="cloudClubs"></select><button onclick="cloudOpen()">Open club</button><hr><label>Register a new Toastmasters club</label><input id="cloudName" placeholder="Club name" maxlength="150"><button onclick="cloudCreate()">Create my club</button><p class="muted">To join an existing club, ask its President to invite this email address.</p><button onclick="cloudLogout()">Sign out</button></div><p id="cloudMessage" role="status"></p></div><section id="meetingVotingPortal" class="panel" style="display:none;max-width:760px;margin:24px auto;padding:24px">
 <h2>Meeting Awards Voting</h2><p id="publicVoteMeeting" class="muted"></p><p id="publicVoteStatus" class="muted"></p>
 <form id="publicMeetingVoteForm">
-<label for="voteVoterName">Your full name</label><input id="voteVoterName" required maxlength="120" autocomplete="name">
-<label for="voteVoterEmail">Your email address</label><input id="voteVoterEmail" type="email" required maxlength="254" autocomplete="email">
-<div id="publicVoteCategories"></div><button id="publicVoteSubmit" type="submit">Submit my votes</button><p id="publicVoteMessage" role="status" class="muted"></p>
+<p class="muted">Your ballot is anonymous. We do not ask for your name or email.</p>
+<div id="publicVoteCategories"></div>
+<div class="panel" style="margin:20px 0"><h3>Meeting feedback</h3><label>Overall, how would you rate this meeting?</label><div class="grid" style="grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;text-align:center"><label><input type="radio" name="meetingFeedbackScore" value="1" required> 1<br><small>Needs work</small></label><label><input type="radio" name="meetingFeedbackScore" value="2"> 2<br><small>Fair</small></label><label><input type="radio" name="meetingFeedbackScore" value="3"> 3<br><small>Good</small></label><label><input type="radio" name="meetingFeedbackScore" value="4"> 4<br><small>Excellent</small></label></div><label for="meetingFeedbackComments">Additional comments (optional)</label><textarea id="meetingFeedbackComments" rows="3" maxlength="1500" placeholder="Share any suggestions or comments about the meeting…"></textarea></div>
+<button id="publicVoteSubmit" type="submit">Submit anonymous vote & feedback</button><p id="publicVoteMessage" role="status" class="muted"></p>
 </form></section>
 <section id="memberReimbursementPortal" class="panel" style="display:none;max-width:680px;margin:24px auto;padding:24px">
 <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><h2 style="margin:0">Member Reimbursement Form</h2><span class="muted">ClubOS</span></div>
@@ -1783,8 +1784,8 @@ async function loadSecretaryVotings(){
   host.innerHTML='<h3 style="margin-top:24px">Meeting voting links</h3>'+(rows||[]).map(v=>{
    const m=v.meeting||{},status=String(v.status||'draft'),url=votingLink(v.token);
    const results=v.results||{};
-   const summary=votingCategoryDefs.map(([k,label])=>{const a=results[k]||[];return '<div><b>'+esc(label)+':</b> '+(a.length?a.map(x=>esc(x.name)+' ('+x.votes+')').join(', '):'No votes yet')+'</div>';}).join('');
-   return '<div class="panel" style="margin-top:10px"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><b>'+esc(m.title||'Meeting')+' · '+esc(m.date||'')+'</b><span class="badge">'+esc(status.toUpperCase())+'</span></div><p class="muted">'+(m.categories?.speaker||[]).length+' speakers · '+(m.categories?.evaluator||[]).length+' evaluators · '+(m.categories?.table_topics||[]).length+' Table Topics speakers</p><p><input readonly value="'+esc(url)+'" aria-label="Voting link" style="width:100%"></p><div class="actions"><button type="button" onclick="copyMeetingVotingLink(\''+esc(v.token)+'\')">Copy voting link</button>'+(status==='draft'?'<button type="button" onclick="loadVotingDraftIntoForm(\''+v.id+'\')">Edit roster</button><button type="button" onclick="votingAction(\''+v.id+'\',\'open\')">Start voting</button>':'')+(status==='open'?'<button type="button" onclick="votingAction(\''+v.id+'\',\'close\')">Close voting</button>':'')+'</div><details style="margin-top:12px"><summary>View live results</summary><div style="margin-top:8px">'+summary+'</div></details></div>';
+   const summary=votingCategoryDefs.map(([k,label])=>{const a=results[k]||[];return '<div><b>'+esc(label)+':</b> '+(a.length?a.map(x=>esc(x.name)+' ('+x.votes+')').join(', '):'No votes yet')+'</div>';}).join('');const fb=results.feedback||{};const feedbackSummary='<div style="margin-top:12px"><b>Anonymous meeting feedback:</b> '+(fb.responses?('Average score '+fb.average+'/4 · '+fb.responses+' responses'):'No feedback yet')+(fb.responses?'<div>Scores: 1 ('+(fb.distribution?.['1']||0)+'), 2 ('+(fb.distribution?.['2']||0)+'), 3 ('+(fb.distribution?.['3']||0)+'), 4 ('+(fb.distribution?.['4']||0)+')</div>':'')+((fb.comments||[]).length?'<div style="margin-top:6px"><b>Comments</b>'+fb.comments.map(c=>'<p class="muted">'+esc(c)+'</p>').join('')+'</div>':'')+'</div>';
+   return '<div class="panel" style="margin-top:10px"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><b>'+esc(m.title||'Meeting')+' · '+esc(m.date||'')+'</b><span class="badge">'+esc(status.toUpperCase())+'</span></div><p class="muted">'+(m.categories?.speaker||[]).length+' speakers · '+(m.categories?.evaluator||[]).length+' evaluators · '+(m.categories?.table_topics||[]).length+' Table Topics speakers</p><p><input readonly value="'+esc(url)+'" aria-label="Voting link" style="width:100%"></p><div class="actions"><button type="button" onclick="copyMeetingVotingLink(\''+esc(v.token)+'\')">Copy voting link</button>'+(status==='draft'?'<button type="button" onclick="loadVotingDraftIntoForm(\''+v.id+'\')">Edit roster</button><button type="button" onclick="votingAction(\''+v.id+'\',\'open\')">Start voting</button>':'')+(status==='open'?'<button type="button" onclick="votingAction(\''+v.id+'\',\'close\')">Close voting</button>':'')+'</div><details style="margin-top:12px"><summary>View live results</summary><div style="margin-top:8px">'+summary+feedbackSummary+'</div></details></div>';
   }).join('')||'<p class="muted">No meeting voting links created yet.</p>';
   window.clubosVotingCache=rows||[];
  }catch(e){host.innerHTML='<p class="muted">Unable to load voting links: '+esc(e.message)+'</p>';}
@@ -1805,18 +1806,32 @@ show=function(viewId){secretaryVotingBaseShow(viewId);if(viewId==='secretary')lo
 async function loadPublicMeetingVoting(token){
  const portal=$('meetingVotingPortal');if(!portal)return;
  document.querySelectorAll('body > header,body > main,body > footer,#cloudGate').forEach(el=>el.style.display='none');
- portal.style.display='block';document.title='Meeting Awards Voting · ClubOS';
+ portal.style.display='block';document.title='Anonymous Meeting Voting · ClubOS';
  const msg=$('publicVoteMessage'),form=$('publicMeetingVoteForm');
  try{
   const data=await rpc('clubos_voting_public',{p_token:token}),m=data.meeting||{};
   $('publicVoteMeeting').textContent=(m.title||'Meeting')+' · '+(m.date||'');
-  $('publicVoteStatus').textContent=data.status==='open'?'Voting is open. Submit one vote in each category.':'This voting link is '+String(data.status||'unavailable')+'.';
+  $('publicVoteStatus').textContent=data.status==='open'?'Voting is open. Your ballot and feedback are anonymous.':'This voting link is '+String(data.status||'unavailable')+'.';
   if(data.status!=='open'){form.style.display='none';return;}
   $('publicVoteCategories').innerHTML=votingCategoryDefs.map(([k,label])=>'<div style="margin:18px 0"><label for="publicVote_'+k+'">'+esc(label)+'</label><select id="publicVote_'+k+'" required><option value="">Select one</option>'+((m.categories?.[k]||[]).map(n=>'<option value="'+esc(n)+'">'+esc(n)+'</option>').join(''))+'</select></div>').join('');
+  const storageKey='clubos-anonymous-vote-'+token;
+  let anonymousKey='';
+  try{
+   anonymousKey=localStorage.getItem(storageKey)||'';
+   if(!anonymousKey){anonymousKey=crypto.randomUUID?crypto.randomUUID():('anon-'+Date.now()+'-'+Math.random().toString(36).slice(2));localStorage.setItem(storageKey,anonymousKey);}
+   if(localStorage.getItem(storageKey+'-submitted')==='1'){msg.textContent='A submission has already been recorded from this browser for this meeting.';$('publicVoteSubmit').disabled=true;return;}
+  }catch(storageError){anonymousKey=crypto.randomUUID?crypto.randomUUID():('anon-'+Date.now()+'-'+Math.random().toString(36).slice(2));}
   form.addEventListener('submit',async ev=>{
-   ev.preventDefault();const btn=$('publicVoteSubmit');btn.disabled=true;msg.textContent='Submitting vote…';
-   try{const selections={};for(const [k] of votingCategoryDefs)selections[k]=$('publicVote_'+k).value;if(Object.values(selections).some(x=>!x))throw Error('Please select one nominee in every category.');await rpc('clubos_voting_submit',{p_token:token,p_name:$('voteVoterName').value.trim(),p_email:$('voteVoterEmail').value.trim(),p_selections:selections});form.style.display='none';msg.textContent='Your votes have been submitted. Thank you!';}
-   catch(e){msg.textContent='Vote not submitted: '+e.message;btn.disabled=false;}
+   ev.preventDefault();const btn=$('publicVoteSubmit');btn.disabled=true;msg.textContent='Submitting anonymous vote and feedback…';
+   try{
+    const selections={};for(const [k] of votingCategoryDefs)selections[k]=$('publicVote_'+k).value;
+    if(Object.values(selections).some(x=>!x))throw Error('Please select one nominee in every category.');
+    const score=Number(form.querySelector('input[name="meetingFeedbackScore"]:checked')?.value||0);
+    if(score<1||score>4)throw Error('Please rate the meeting from 1 to 4.');
+    await rpc('clubos_voting_submit',{p_token:token,p_anonymous_key:anonymousKey,p_selections:selections,p_feedback_score:score,p_feedback_comments:$('meetingFeedbackComments').value.trim()});
+    try{localStorage.setItem(storageKey+'-submitted','1');}catch(e){}
+    form.style.display='none';msg.textContent='Your anonymous votes and meeting feedback have been submitted. Thank you!';
+   }catch(e){msg.textContent='Submission not completed: '+e.message;btn.disabled=false;}
   });
  }catch(e){msg.textContent='Unable to load this voting link: '+e.message;form.style.display='none';}
 }

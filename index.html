@@ -1317,10 +1317,10 @@ async function copyMeetingMessage(index,secretary=false){
 }
 function meetingColumns(){return ['Meeting','Date','Theme','TMOD','TTM','GE','Timer','Ah-Counter','Grammarian','Listener','Speaker','Speech title','Evaluator'];}
 function meetingRow(m){const s=m.speakers||[],group=f=>s.map((x,i)=>(i+1)+'. '+f(x)).join('\n');return [m.number,m.date,m.theme,...roles.map((r,i)=>nm((m.roles||[])[i])),group(x=>nm(x.member)),group(x=>x.title||'Not specified'),group(x=>nm(x.evaluator))];}
-function winnerCategories(){return ['Best Speaker','Best Role Player','Best TAGL','Best Evaluator'];}
+function winnerCategories(){return ['Best Speaker','Best Role Player','Best TAGL Role Player','Best Evaluator','Best Table Topics Speaker'];}
 function winnerColumns(){return ['Meeting','Date',...winnerCategories()];}
 function winnerRows(){const groups=new Map();for(const w of store.meetingWinners||[]){const key=JSON.stringify([String(w.meeting),w.date]);if(!groups.has(key))groups.set(key,{meeting:w.meeting,date:w.date,awards:{}});const g=groups.get(key);g.awards[w.category]=nm(w.member);}return [...groups.values()].map(g=>[g.meeting,g.date,...winnerCategories().map(cat=>g.awards[cat]||'')]);}
-function winnerCandidates(m,category){if(!m)return [];let a=category==='Best Speaker'?(m.speakers||[]).map(s=>s.member):category==='Best Evaluator'?(m.speakers||[]).map(s=>s.evaluator):category==='Best Role Player'?(m.roles||[]).slice(0,3):category==='Best TAGL'?(m.roles||[]).slice(3,7):[];return [...new Set(a.filter(Boolean))];}
+function winnerCandidates(m,category){if(!m)return [];let a=category==='Best Speaker'?(m.speakers||[]).map(s=>s.member):category==='Best Evaluator'?(m.speakers||[]).map(s=>s.evaluator):category==='Best Role Player'?(m.roles||[]).slice(0,3):category==='Best TAGL Role Player'?(m.roles||[]).slice(3,7):category==='Best Table Topics Speaker'?(m.tableTopics||[]):[];return [...new Set(a.filter(Boolean))];}
 function winnerRefresh(){const m=val('winMeeting')===''?null:store.meetings[+val('winMeeting')];winnerCategories().forEach((cat,i)=>{const el=$('winMember'+i),saved=m&&(store.meetingWinners||[]).find(w=>String(w.meeting)===String(m.number)&&w.date===m.date&&w.category===cat);el.innerHTML='<option value="">Not selected</option>'+winnerCandidates(m,cat).map(k=>'<option value="'+esc(k)+'">'+esc(nm(k))+'</option>').join('');el.value=saved?.member||'';el.disabled=!m;});$('secretaryMeetingRoster').innerHTML=m?arTable(meetingColumns(),[meetingRow(m)]):'';}
 function speakerAdd(s={}){let id='sp'+Math.random().toString(36).slice(2);$('speakers').insertAdjacentHTML('beforeend',`<div class="grid speaker" data-id="${id}">${field('Speaker',meetingPick(id+'m',s.member))}${field('Speech title / project',inp(id+'t','text',s.title))}${field('Evaluator',meetingPick(id+'e',s.evaluator))}<button onclick="this.parentElement.remove()">Remove speaker</button></div>`)}
 function tableTopicAdd(s={}){let id='tt'+Math.random().toString(36).slice(2);$('tableTopics').insertAdjacentHTML('beforeend',`<div class="grid table-topic" data-id="${id}">${field('Table Topics speaker',meetingPick(id+'m',s.member||s))}<button type="button" onclick="this.parentElement.remove()">Remove</button></div>`)}
@@ -1493,7 +1493,7 @@ function stockPanel(){
  return `<div class="panel"><h3>Club inventory</h3><div class="grid">${field('Item',inp('stockName'))}${field('Unit (pieces, packets, etc.)',inp('stockUnit'))}${field('Opening quantity',inp('stockOpeningQty','number'))}${field('Value per unit (₹)',inp('stockOpeningUnitValue','number'))}${field('Category','<select id="stockCategory"><option>Daily-use asset</option><option>Snacks</option><option>Consumables</option><option>Other</option></select>')}</div><p class="muted">Opening quantity may be zero. Asset value is the quantity multiplied by value per unit. Use Edit / Adjust stock to increase or reduce the current quantity; each change is recorded in the movement log and updates the Treasurer’s balance sheet.</p><button onclick="stockAdd()">Add item</button>${inventoryTable}<button onclick="stockPDF('inventory')">Download inventory PDF</button></div><div class="panel"><h3>Stock movement / snacks log</h3><div class="grid">${field('Item',`<select id="stockItem"><option value="">Select item</option>${store.inventory.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select>`)}${field('Movement','<select id="stockType"><option>Opening stock</option><option>Purchase</option><option>Use</option><option>Return</option></select>')}${field('Quantity',inp('stockQty','number'))}${field('Value per unit (₹)',inp('stockUnitAmount','number'))}${field('Date',inp('stockDate','date'))}${field('Meeting / notes',inp('stockNote'))}</div><p class="muted">Total movement value is calculated automatically: quantity × value per unit.</p><button onclick="stockMove()">Log movement</button>${arTable(stockHeads.stockLog,stockRows('stockLog'))}<button onclick="stockPDF('stockLog')">Download movement PDF</button></div><div class="panel"><h3>Purchase requests</h3><div class="grid">${field('Item',inp('reqItem'))}${field('Quantity',inp('reqQty','number'))}${field('Date',inp('reqDate','date'))}${field('Reason / unit',inp('reqNote'))}</div><button onclick="requestAdd()">Request purchase</button>${arTable(stockHeads.purchaseRequests,stockRows('purchaseRequests'))}${store.purchaseRequests.map((x,i)=>`<p>${esc(x.item)} <select onchange="requestStatus(${i},this.value)">${['Requested','Approved','Purchased','Cancelled'].map(st=>`<option ${st===x.status?'selected':''}>${st}</option>`).join('')}</select></p>`).join('')}<p class="muted">After purchase, log the quantity in stock movements separately.</p><button onclick="stockPDF('purchaseRequests')">Download requests PDF</button></div>`;
 }
 function winnerSave(){if(!['secretary','president'].includes(cloudRole))return alert('Not authorized');const idx=val('winMeeting'),m=idx===''?null:store.meetings[+idx];if(!m)return alert('Select meeting');const selections=winnerCategories().map((category,i)=>({category,member:val('winMember'+i)})).filter(x=>x.member);if(!selections.length)return alert('Select at least one winner');if(selections.some(x=>!winnerCandidates(m,x.category).includes(x.member)))return alert('Select eligible winners only');for(const x of selections){const old=store.meetingWinners.find(w=>String(w.meeting)===String(m.number)&&w.date===m.date&&w.category===x.category);if(old)old.member=x.member;else store.meetingWinners.push({meeting:m.number,date:m.date,...x});}commit();if($('winMeeting')){$('winMeeting').value=idx;winnerRefresh();}}
-function winnerPanel(){return `<div class="panel"><h3>Meeting winners register</h3>${field('Meeting',`<select id="winMeeting" onchange="winnerRefresh()"><option value="">Select meeting</option>${store.meetings.map((m,i)=>`<option value="${i}">${esc(m.number+' '+m.date)}</option>`).join('')}</select>`)}<div id="secretaryMeetingRoster"></div><div class="grid">${winnerCategories().map((cat,i)=>field(cat,'<select disabled id="winMember'+i+'"><option value="">Select meeting first</option></select>')).join('')}</div><button onclick="winnerSave()">Save winners</button> <button onclick="copyMeetingMessage(val('winMeeting'),true)">Copy meeting report</button>${arTable(winnerColumns(),winnerRows())}<button onclick="clubosReportPDF('Meeting winners',winnerColumns(),winnerRows(),['secretary','president'],'winners.pdf')">Download winners PDF</button></div>`}
+function winnerPanel(){return `<div class="panel"><h3>Meeting winners register</h3>${field('Meeting',`<select id="winMeeting" onchange="winnerRefresh()"><option value="">Select meeting</option>${store.meetings.map((m,i)=>`<option value="${i}">${esc(m.number+' '+m.date)}</option>`).join('')}</select>`)}<div id="secretaryMeetingRoster"></div><div class="grid">${winnerCategories().map((cat,i)=>field(cat,'<select disabled id="winMember'+i+'"><option value="">Select meeting first</option></select>')).join('')}</div><button onclick="winnerSave()">Save winners</button> <button onclick="copyMeetingMessage(val('winMeeting'),true)">Copy meeting report</button><div id="secretaryWinnerRows">${arTable(winnerColumns(),winnerRows())}</div><button onclick="clubosReportPDF('Meeting winners',winnerColumns(),winnerRows(),['secretary','president'],'winners.pdf')">Download winners PDF</button></div>`}
 function presidentSummary(){let [income,expense]=totals('ledger'),[assets,liabilities]=totals('balance');return [['Members',roster().length],['Meetings recorded',store.meetings.length],['Awards recorded',store.awards.length],['XCOM minutes',store.minutes.length],['Invoices',store.invoices.length],['Receipts',store.payments.length],['Income',money(income)],['Expenses',money(expense)],['Financial assets',money(assets)],['Liabilities',money(liabilities)],['Inventory items',store.inventory.length],['Open purchase requests',store.purchaseRequests.filter(x=>['Requested','Approved'].includes(x.status)).length]]}
 async function presidentPDF(){let rows=presidentSummary().map(x=>['Club overview',...x]);for(let r of Object.keys(arRoles))rows.push(...arRows(r).map(x=>[arRoles[r],...x]));await clubosReportPDF('Club report · '+arMonth,['Dashboard','Metric','Value'],rows,['president'],'Club-report-'+arMonth+'.pdf');}
 function handoverPanel(role){return '<div class="panel"><h3>Officer handover report</h3><p class="muted">Download a consolidated PDF for the incoming officer. Term dates can be selected when downloading.</p><button onclick="handoverPDF(\''+role+'\')">Download Handover Report (PDF)</button></div>';}
@@ -1776,19 +1776,79 @@ async function votingAction(id,action){
  try{const r=await rpc('clubos_voting_manage',{p_club:cloudId,p_action:action,p_id:id});await loadSecretaryVotings();if(action==='open')alert('Voting is now open. Share the link with members.');}
  catch(e){alert('Voting update failed: '+e.message);}
 }
+function votingResultsMessage(v){
+ const m=v.meeting||{},results=v.results||{},lines=['🏆 '+(m.title||'Meeting')+' · '+(m.date||''),'ClubOS meeting voting results',''];
+ for(const [key,label] of votingCategoryDefs){
+  const list=results[key]||[],top=Math.max(0,...list.map(x=>Number(x.votes)||0)),leaders=list.filter(x=>Number(x.votes)===top&&top>0);
+  lines.push(label+':');
+  if(!list.length||!top)lines.push('No votes recorded');
+  else if(leaders.length>1)lines.push('Tie: '+leaders.map(x=>x.name+' ('+x.votes+')').join(', '));
+  else lines.push('Winner: '+leaders[0].name+' ('+leaders[0].votes+' votes)');
+  if(list.length)lines.push('Votes: '+list.map(x=>x.name+' — '+x.votes).join('; '));
+  lines.push('');
+ }
+ const fb=results.feedback||{};
+ lines.push('Anonymous meeting feedback:');
+ lines.push(fb.responses?'Average: '+fb.average+'/4 · Responses: '+fb.responses:'No feedback submitted');
+ if(fb.responses)lines.push('Scores — 1: '+(fb.distribution?.['1']||0)+', 2: '+(fb.distribution?.['2']||0)+', 3: '+(fb.distribution?.['3']||0)+', 4: '+(fb.distribution?.['4']||0));
+ if((fb.comments||[]).length){lines.push('Comments:');fb.comments.forEach(c=>lines.push('• '+c));}
+ lines.push('','Shared from ClubOS');
+ return lines.join('\n');
+}
+function copyVotingResultsMessage(id){
+ const v=(window.clubosVotingCache||[]).find(x=>x.id===id);
+ if(!v)return alert('Voting results are not available. Refresh the list and try again.');
+ const message=votingResultsMessage(v);
+ if(navigator.clipboard?.writeText)navigator.clipboard.writeText(message).then(()=>alert('Results message copied. Paste it into WhatsApp or any message.')).catch(()=>prompt('Copy the results message:',message));
+ else prompt('Copy the results message:',message);
+}
+function syncClosedVotingWinners(rows){
+ let changed=false;
+ for(const v of rows||[]){
+  if(String(v.status||'').toLowerCase()!=='closed')continue;
+  const meeting=v.meeting||{},results=v.results||{};
+  const savedMeeting=(store.meetings||[]).find(m=>String(m.number)===String(meeting.number)&&m.date===meeting.date);
+  if(!savedMeeting)continue;
+  for(const [key,label] of votingCategoryDefs){
+   const list=results[key]||[],top=Math.max(0,...list.map(x=>Number(x.votes)||0));
+   const leaders=list.filter(x=>Number(x.votes)===top&&top>0);
+   if(leaders.length!==1)continue;
+   const category=label,member=leaders[0].name;
+   const old=(store.meetingWinners||[]).find(w=>String(w.meeting)===String(meeting.number)&&w.date===meeting.date&&w.category===category);
+   if(old){if(old.member!==member){old.member=member;changed=true;}}
+   else{store.meetingWinners??=[];store.meetingWinners.push({meeting:meeting.number,date:meeting.date,category,member});changed=true;}
+  }
+ }
+ if(changed){
+  commit();
+  const table=$('secretaryWinnerRows');
+  if(table)table.innerHTML=arTable(winnerColumns(),winnerRows());
+ }
+}
 async function loadSecretaryVotings(){
  const host=$('secretaryVotingList');if(!host||!cloudId||!['secretary','president'].includes(String(cloudRole||'')))return;
  host.innerHTML='<p class="muted">Loading meeting votings…</p>';
  try{
   const rows=await rpc('clubos_voting_manage',{p_club:cloudId,p_action:'list'});
+  window.clubosVotingCache=rows||[];
+  syncClosedVotingWinners(rows||[]);
   const dashboardRows=(rows||[]).filter(v=>String(v.status||'').toLowerCase()!=='closed');
-  host.innerHTML='<h3 style="margin-top:24px">Meeting voting links</h3>'+dashboardRows.map(v=>{
+  const activeHtml=dashboardRows.map(v=>{
    const m=v.meeting||{},status=String(v.status||'draft'),url=votingLink(v.token);
    const results=v.results||{};
-   const summary=votingCategoryDefs.map(([k,label])=>{const a=results[k]||[];return '<div><b>'+esc(label)+':</b> '+(a.length?a.map(x=>esc(x.name)+' ('+x.votes+')').join(', '):'No votes yet')+'</div>';}).join('');const fb=results.feedback||{};const feedbackSummary='<div style="margin-top:12px"><b>Anonymous meeting feedback:</b> '+(fb.responses?('Average score '+fb.average+'/4 · '+fb.responses+' responses'):'No feedback yet')+(fb.responses?'<div>Scores: 1 ('+(fb.distribution?.['1']||0)+'), 2 ('+(fb.distribution?.['2']||0)+'), 3 ('+(fb.distribution?.['3']||0)+'), 4 ('+(fb.distribution?.['4']||0)+')</div>':'')+((fb.comments||[]).length?'<div style="margin-top:6px"><b>Comments</b>'+fb.comments.map(c=>'<p class="muted">'+esc(c)+'</p>').join('')+'</div>':'')+'</div>';
-   return '<div class="panel" style="margin-top:10px"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><b>'+esc(m.title||'Meeting')+' · '+esc(m.date||'')+'</b><span class="badge">'+esc(status.toUpperCase())+'</span></div><p class="muted">'+(m.categories?.speaker||[]).length+' speakers · '+(m.categories?.evaluator||[]).length+' evaluators · '+(m.categories?.table_topics||[]).length+' Table Topics speakers</p><p><input readonly value="'+esc(url)+'" aria-label="Voting link" style="width:100%"></p><div class="actions"><button type="button" onclick="copyMeetingVotingLink(\''+esc(v.token)+'\')">Copy voting link</button>'+(status==='draft'?'<button type="button" onclick="loadVotingDraftIntoForm(\''+v.id+'\')">Edit roster</button><button type="button" onclick="votingAction(\''+v.id+'\',\'open\')">Start voting</button>':'')+(status==='open'?'<button type="button" onclick="votingAction(\''+v.id+'\',\'close\')">Close voting</button>':'')+'</div><details style="margin-top:12px"><summary>View live results</summary><div style="margin-top:8px">'+summary+feedbackSummary+'</div></details></div>';
-  }).join('')||'<p class="muted">No active or draft voting links. Closed voting links are hidden from this dashboard.</p>';
-  window.clubosVotingCache=rows||[];
+   const summary=votingCategoryDefs.map(([k,label])=>{const a=results[k]||[];return '<div><b>'+esc(label)+':</b> '+(a.length?a.map(x=>esc(x.name)+' ('+x.votes+')').join(', '):'No votes yet')+'</div>';}).join('');
+   const fb=results.feedback||{};
+   const feedbackSummary='<div style="margin-top:12px"><b>Anonymous meeting feedback:</b> '+(fb.responses?('Average score '+fb.average+'/4 · '+fb.responses+' responses'):'No feedback yet')+(fb.responses?'<div>Scores: 1 ('+(fb.distribution?.['1']||0)+'), 2 ('+(fb.distribution?.['2']||0)+'), 3 ('+(fb.distribution?.['3']||0)+'), 4 ('+(fb.distribution?.['4']||0)+')</div>':'')+((fb.comments||[]).length?'<div style="margin-top:6px"><b>Comments</b>'+fb.comments.map(c=>'<p class="muted">'+esc(c)+'</p>').join('')+'</div>':'')+'</div>';
+   return '<div class="panel" style="margin-top:10px"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><b>'+esc(m.title||'Meeting')+' · '+esc(m.date||'')+'</b><span class="badge">'+esc(status.toUpperCase())+'</span></div><p class="muted">'+(m.categories?.speaker||[]).length+' speakers · '+(m.categories?.evaluator||[]).length+' evaluators · '+(m.categories?.table_topics||[]).length+' Table Topics speakers</p><p><input readonly value="'+esc(url)+'" aria-label="Voting link" style="width:100%"></p><div class="actions"><button type="button" onclick="copyMeetingVotingLink(\''+esc(v.token)+'\')">Copy voting link</button>'+(status==='draft'?'<button type="button" onclick="loadVotingDraftIntoForm(\''+v.id+'\')">Edit roster</button><button type="button" onclick="votingAction(\''+v.id+'\',\'open\')">Start voting</button>':'')+(status==='open'?'<button type="button" onclick="votingAction(\''+v.id+'\',\'close\')">Close voting</button>':'')+'</div><details style="margin-top:12px"><summary>View live results</summary><div style="margin-top:8px">'+summary+feedbackSummary+'</div><button type="button" style="margin-top:10px" onclick="copyVotingResultsMessage(\''+v.id+'\')">Copy results message</button></details></div>';
+  }).join('');
+  const closedRows=(rows||[]).filter(v=>String(v.status||'').toLowerCase()==='closed');
+  const closedHtml=closedRows.map(v=>{
+   const m=v.meeting||{},results=v.results||{};
+   const summary=votingCategoryDefs.map(([k,label])=>{const a=results[k]||[],top=Math.max(0,...a.map(x=>Number(x.votes)||0)),leaders=a.filter(x=>Number(x.votes)===top&&top>0);const winner=leaders.length===1?'<b>Winner: '+esc(leaders[0].name)+'</b>':leaders.length>1?'<b>Tie: '+leaders.map(x=>esc(x.name)).join(', ')+'</b>':'No votes recorded';return '<div style="margin:5px 0"><b>'+esc(label)+':</b> '+winner+(a.length?' · '+a.map(x=>esc(x.name)+' ('+x.votes+')').join(', '):'')+'</div>';}).join('');
+   const fb=results.feedback||{};
+   return '<div class="panel" style="margin-top:10px"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><b>'+esc(m.title||'Meeting')+' · '+esc(m.date||'')+'</b><span class="badge">CLOSED</span></div>'+summary+'<p class="muted">Anonymous feedback: '+(fb.responses?'Average '+fb.average+'/4 · '+fb.responses+' responses':'No feedback yet')+'</p><button type="button" onclick="copyVotingResultsMessage(\''+v.id+'\')">Copy results message</button></div>';
+  }).join('');
+  host.innerHTML='<h3 style="margin-top:24px">Meeting voting links</h3>'+(activeHtml||'<p class="muted">No active or draft voting links.</p>')+'<h3 style="margin-top:24px">Closed voting results</h3>'+(closedHtml||'<p class="muted">No closed voting results yet.</p>');
  }catch(e){host.innerHTML='<p class="muted">Unable to load voting links: '+esc(e.message)+'</p>';}
 }
 function loadVotingDraftIntoForm(id){const v=(window.clubosVotingCache||[]).find(x=>x.id===id);if(!v)return;const match=(store.meetings||[]).findIndex(m=>String(m.number)===String(v.meeting?.number)&&m.date===v.meeting?.date);if(match<0){alert('This draft has no matching VPE meeting. Select the meeting from the VPE register to create a fresh draft.');return;}if($('voteSourceMeeting'))$('voteSourceMeeting').value=String(match);loadVotingFromVPEMeeting(String(match));window.clubosEditingVotingId=id;const btn=$('secretaryVotingPanel')?.querySelector('button[onclick="createMeetingVoting()"]');if(btn){btn.textContent='Save changes to draft';btn.onclick=()=>updateMeetingVoting(id);} $('secretaryVotingPanel')?.scrollIntoView({behavior:'smooth',block:'start'});}

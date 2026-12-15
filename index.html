@@ -1710,7 +1710,7 @@ const votingCategoryDefs=[
 ];
 const votingLink=t=>window.location.origin+window.location.pathname+'?vote='+encodeURIComponent(t);
 function votingPanelMarkup(){
- return '<div class="panel" id="secretaryVotingPanel"><h3>Meeting role-player voting</h3><p class="muted">Prepare or update the meeting roster, then create a voting link. Once opened, the roster is locked.</p><div class="grid"><div><label for="voteMeetingTitle">Meeting title / number</label><input id="voteMeetingTitle" maxlength="120" placeholder="e.g. Meeting 245"></div><div><label for="voteMeetingDate">Meeting date</label><input id="voteMeetingDate" type="date" value="'+vpmCurrentDate()+'"></div></div>'+votingCategoryDefs.map(([k,title,desc])=>'<div style="margin-top:12px"><label for="voteRoster_'+k+'">'+title+'</label><textarea id="voteRoster_'+k+'" rows="3" placeholder="Enter one name per line"></textarea><p class="muted" style="font-size:12px;margin:3px 0">'+desc+'</p></div>').join('')+'<div class="actions"><button type="button" onclick="createMeetingVoting()">Create voting draft</button><button type="button" onclick="clearMeetingVotingForm()">Clear form</button></div><div id="secretaryVotingList"><p class="muted">Loading meeting votings…</p></div></div>';
+ return '<div class="panel" id="secretaryVotingPanel"><h3>Meeting role-player voting</h3><p class="muted">Prepare or update the meeting roster, then create a voting link. Once opened, the roster is locked.</p><div class="grid"><div><label for="voteMeetingTitle">Meeting title / number</label><input id="voteMeetingTitle" maxlength="120" placeholder="e.g. Meeting 245"></div><div><label for="voteMeetingDate">Meeting date</label><input id="voteMeetingDate" type="date" value="'+vpmCurrentDate()+'"></div></div>'+votingCategoryDefs.map(([k,title,desc])=>'<div style="margin-top:12px"><label for="voteRoster_'+k+'">'+title+'</label><textarea id="voteRoster_'+k+'" rows="3" placeholder="Enter one name per line"></textarea><p class="muted" style="font-size:12px;margin:3px 0">'+desc+'</p></div>').join('')+'<div class="actions"><button type="button" onclick="createMeetingVoting()">Create voting draft</button><button type="button" onclick="clearMeetingVotingForm()">Clear form</button><button type="button" onclick="loadSecretaryVotings()">Refresh results</button></div><div id="secretaryVotingList"><p class="muted">Loading meeting votings…</p></div></div>';
 }
 function readVotingMeeting(){
  const title=$('voteMeetingTitle').value.trim(),date=$('voteMeetingDate').value;
@@ -1769,6 +1769,8 @@ render=function(){
   loadSecretaryVotings();
  }
 };
+const secretaryVotingBaseShow=show;
+show=function(viewId){secretaryVotingBaseShow(viewId);if(viewId==='secretary')loadSecretaryVotings();};
 async function loadPublicMeetingVoting(token){
  const portal=$('meetingVotingPortal');if(!portal)return;
  document.querySelectorAll('body > header,body > main,body > footer,#cloudGate').forEach(el=>el.style.display='none');

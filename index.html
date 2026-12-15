@@ -1781,12 +1781,13 @@ async function loadSecretaryVotings(){
  host.innerHTML='<p class="muted">Loading meeting votings…</p>';
  try{
   const rows=await rpc('clubos_voting_manage',{p_club:cloudId,p_action:'list'});
-  host.innerHTML='<h3 style="margin-top:24px">Meeting voting links</h3>'+(rows||[]).map(v=>{
+  const dashboardRows=(rows||[]).filter(v=>String(v.status||'').toLowerCase()!=='closed');
+  host.innerHTML='<h3 style="margin-top:24px">Meeting voting links</h3>'+dashboardRows.map(v=>{
    const m=v.meeting||{},status=String(v.status||'draft'),url=votingLink(v.token);
    const results=v.results||{};
    const summary=votingCategoryDefs.map(([k,label])=>{const a=results[k]||[];return '<div><b>'+esc(label)+':</b> '+(a.length?a.map(x=>esc(x.name)+' ('+x.votes+')').join(', '):'No votes yet')+'</div>';}).join('');const fb=results.feedback||{};const feedbackSummary='<div style="margin-top:12px"><b>Anonymous meeting feedback:</b> '+(fb.responses?('Average score '+fb.average+'/4 · '+fb.responses+' responses'):'No feedback yet')+(fb.responses?'<div>Scores: 1 ('+(fb.distribution?.['1']||0)+'), 2 ('+(fb.distribution?.['2']||0)+'), 3 ('+(fb.distribution?.['3']||0)+'), 4 ('+(fb.distribution?.['4']||0)+')</div>':'')+((fb.comments||[]).length?'<div style="margin-top:6px"><b>Comments</b>'+fb.comments.map(c=>'<p class="muted">'+esc(c)+'</p>').join('')+'</div>':'')+'</div>';
    return '<div class="panel" style="margin-top:10px"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><b>'+esc(m.title||'Meeting')+' · '+esc(m.date||'')+'</b><span class="badge">'+esc(status.toUpperCase())+'</span></div><p class="muted">'+(m.categories?.speaker||[]).length+' speakers · '+(m.categories?.evaluator||[]).length+' evaluators · '+(m.categories?.table_topics||[]).length+' Table Topics speakers</p><p><input readonly value="'+esc(url)+'" aria-label="Voting link" style="width:100%"></p><div class="actions"><button type="button" onclick="copyMeetingVotingLink(\''+esc(v.token)+'\')">Copy voting link</button>'+(status==='draft'?'<button type="button" onclick="loadVotingDraftIntoForm(\''+v.id+'\')">Edit roster</button><button type="button" onclick="votingAction(\''+v.id+'\',\'open\')">Start voting</button>':'')+(status==='open'?'<button type="button" onclick="votingAction(\''+v.id+'\',\'close\')">Close voting</button>':'')+'</div><details style="margin-top:12px"><summary>View live results</summary><div style="margin-top:8px">'+summary+feedbackSummary+'</div></details></div>';
-  }).join('')||'<p class="muted">No meeting voting links created yet.</p>';
+  }).join('')||'<p class="muted">No active or draft voting links. Closed voting links are hidden from this dashboard.</p>';
   window.clubosVotingCache=rows||[];
  }catch(e){host.innerHTML='<p class="muted">Unable to load voting links: '+esc(e.message)+'</p>';}
 }

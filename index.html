@@ -1774,8 +1774,16 @@ async function updateMeetingVoting(id){
  catch(e){alert('Could not update the draft: '+e.message);}
 }
 async function votingAction(id,action){
- try{const r=await rpc('clubos_voting_manage',{p_club:cloudId,p_action:action,p_id:id});await loadSecretaryVotings();if(action==='open')alert('Voting is now open. Share the link with members.');}
- catch(e){alert('Voting update failed: '+e.message);}
+ try{
+  await rpc('clubos_voting_manage',{p_club:cloudId,p_action:action,p_id:id});
+  await loadSecretaryVotings();
+  if(action==='open')alert('Voting is now open. Share the link with members.');
+  if(action==='close'){
+   const v=(window.clubosVotingCache||[]).find(x=>x.id===id);
+   if(v){const message=votingResultsMessage(v);if(navigator.clipboard?.writeText){try{await navigator.clipboard.writeText(message);alert('🎉 Voting closed! Results copied. Paste the message straight into your WhatsApp group.');}catch(e){prompt('Voting is closed! Copy the results message into WhatsApp:',message);}}else prompt('Voting is closed! Copy the results message into WhatsApp:',message);}
+   else alert('Voting closed. Results are saved in the Meeting Results dashboard.');
+  }
+ }catch(e){alert('Voting update failed: '+e.message);}
 }
 function votingResultsMessage(v){
  const m=v.meeting||{},results=v.results||{},lines=['🏆 '+(m.title||'Meeting')+' · '+(m.date||''),'ClubOS meeting voting results',''];
@@ -1826,6 +1834,20 @@ function syncClosedVotingWinners(rows){
   if(table)table.innerHTML=arTable(winnerColumns(),winnerRows());
  }
 }
+function showClosedVotingResult(id){
+ const host=$('closedVotingResultDetail'),v=(window.clubosVotingCache||[]).find(x=>x.id===id);
+ if(!host)return;
+ if(!v){host.innerHTML='<p class="muted">Select a meeting to view its results.</p>';return;}
+ const m=v.meeting||{},results=v.results||{};
+ const cards=votingCategoryDefs.map(([key,label],i)=>{
+  const list=results[key]||[],top=Math.max(0,...list.map(x=>Number(x.votes)||0)),leaders=list.filter(x=>Number(x.votes)===top&&top>0);
+  const winner=leaders.length===1?leaders[0].name:leaders.length>1?'It’s a tie!':'No votes recorded';
+  const detail=leaders.length===1?'🏆 Champion':leaders.length>1?'🤝 Shared win':'Awaiting votes';
+  return '<div style="padding:12px;border:1px solid #e7e3dc;border-radius:12px;background:#fff;min-width:0"><div style="font-size:12px;color:#777">'+esc(label)+'</div><div style="font-size:15px;font-weight:750;margin:5px 0">'+esc(winner)+'</div><div style="font-size:12px;color:#8a6422">'+detail+'</div><div class="muted" style="font-size:12px;margin-top:5px">'+(list.length?list.map(x=>esc(x.name)+' · '+x.votes).join('<br>'):'No votes recorded')+'</div></div>';
+ }).join('');
+ const fb=results.feedback||{};
+ host.innerHTML='<div style="border-radius:14px;padding:14px;background:#fff;border:1px solid #eee"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start;flex-wrap:wrap"><div><div style="font-size:12px;color:#8a6422;font-weight:700">✨ MEETING CHAMPIONS</div><h4 style="margin:4px 0">'+esc(m.title||('Meeting '+m.number))+'</h4><div class="muted">'+esc(m.date||'')+' · Voting closed</div></div><span class="badge">🏆 '+votingCategoryDefs.length+' awards</span></div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:9px;margin-top:14px">'+cards+'</div><div style="margin-top:12px;padding:12px;background:#faf8f4;border-radius:10px"><b>Anonymous meeting feedback</b><div class="muted" style="margin-top:4px">'+(fb.responses?'⭐ '+esc(String(fb.average))+'/4 · '+fb.responses+' responses':'No feedback submitted')+'</div></div><button type="button" style="margin-top:12px;width:100%" onclick="copyVotingResultsMessage(\''+esc(v.id)+'\')">📲 Copy WhatsApp results message</button></div>';
+}
 async function loadSecretaryVotings(){
  const host=$('secretaryVotingList');if(!host||!cloudId||!['secretary','president'].includes(String(cloudRole||'')))return;
  host.innerHTML='<p class="muted">Loading meeting votings…</p>';
@@ -1842,15 +1864,13 @@ async function loadSecretaryVotings(){
    const feedbackSummary='<div style="margin-top:12px"><b>Anonymous meeting feedback:</b> '+(fb.responses?('Average score '+fb.average+'/4 · '+fb.responses+' responses'):'No feedback yet')+(fb.responses?'<div>Scores: 1 ('+(fb.distribution?.['1']||0)+'), 2 ('+(fb.distribution?.['2']||0)+'), 3 ('+(fb.distribution?.['3']||0)+'), 4 ('+(fb.distribution?.['4']||0)+')</div>':'')+((fb.comments||[]).length?'<div style="margin-top:6px"><b>Comments</b>'+fb.comments.map(c=>'<p class="muted">'+esc(c)+'</p>').join('')+'</div>':'')+'</div>';
    return '<div class="panel" style="margin-top:10px"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><b>'+esc(m.title||'Meeting')+' · '+esc(m.date||'')+'</b><span class="badge">'+esc(status.toUpperCase())+'</span></div><p class="muted">'+(m.categories?.speaker||[]).length+' speakers · '+(m.categories?.evaluator||[]).length+' evaluators · '+(m.categories?.table_topics||[]).length+' Table Topics speakers</p><p><input readonly value="'+esc(url)+'" aria-label="Voting link" style="width:100%"></p><div class="actions"><button type="button" onclick="copyMeetingVotingLink(\''+esc(v.token)+'\')">Copy voting link</button>'+(status==='draft'?'<button type="button" onclick="loadVotingDraftIntoForm(\''+v.id+'\')">Edit roster</button><button type="button" onclick="votingAction(\''+v.id+'\',\'open\')">Start voting</button>':'')+(status==='open'?'<button type="button" onclick="votingAction(\''+v.id+'\',\'close\')">Close voting</button>':'')+'</div><details style="margin-top:12px"><summary>View live results</summary><div style="margin-top:8px">'+summary+feedbackSummary+'</div><button type="button" style="margin-top:10px" onclick="copyVotingResultsMessage(\''+v.id+'\')">Copy results message</button></details></div>';
   }).join('');
-  const closedRows=(rows||[]).filter(v=>String(v.status||'').toLowerCase()==='closed');
-  const closedHtml=closedRows.map(v=>{
-   const m=v.meeting||{},results=v.results||{};
-   const summary=votingCategoryDefs.map(([k,label])=>{const a=results[k]||[],top=Math.max(0,...a.map(x=>Number(x.votes)||0)),leaders=a.filter(x=>Number(x.votes)===top&&top>0);const winner=leaders.length===1?'<b>Winner: '+esc(leaders[0].name)+'</b>':leaders.length>1?'<b>Tie: '+leaders.map(x=>esc(x.name)).join(', ')+'</b>':'No votes recorded';return '<div style="margin:5px 0"><b>'+esc(label)+':</b> '+winner+(a.length?' · '+a.map(x=>esc(x.name)+' ('+x.votes+')').join(', '):'')+'</div>';}).join('');
-   const fb=results.feedback||{};
-   return '<div class="panel" style="margin-top:10px"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><b>'+esc(m.title||'Meeting')+' · '+esc(m.date||'')+'</b><span class="badge">CLOSED</span></div>'+summary+'<p class="muted">Anonymous feedback: '+(fb.responses?'Average '+fb.average+'/4 · '+fb.responses+' responses':'No feedback yet')+'</p><button type="button" onclick="copyVotingResultsMessage(\''+v.id+'\')">Copy results message</button></div>';
-  }).join('');
-  host.innerHTML='<h3 style="margin-top:24px">Meeting voting links</h3>'+(activeHtml||'<p class="muted">No active or draft voting links.</p>')+'<h3 style="margin-top:24px">Closed voting results</h3>'+(closedHtml||'<p class="muted">No closed voting results yet.</p>');
- }catch(e){host.innerHTML='<p class="muted">Unable to load voting links: '+esc(e.message)+'</p>';}
+  const closedRows=(rows||[]).filter(v=>String(v.status||'').toLowerCase()==='closed').sort((a,b)=>String(b.meeting?.date||'').localeCompare(String(a.meeting?.date||'')));
+  const latest=closedRows[0];
+  const meetingOptions=closedRows.map(v=>'<option value="'+esc(v.id)+'">'+esc('Meeting '+(v.meeting?.number||'')+' · '+(v.meeting?.date||'')+' · '+(v.meeting?.title||'Meeting'))+'</option>').join('');
+  const champions=closedRows.reduce((n,v)=>n+votingCategoryDefs.filter(([k])=>{const a=v.results?.[k]||[],top=Math.max(0,...a.map(x=>Number(x.votes)||0));return top>0&&a.filter(x=>Number(x.votes)===top).length===1;}).length,0);
+  const closedDashboard='<section class="panel" style="margin-top:18px;background:linear-gradient(135deg,#fff8e8,#fff);border:1px solid #f1dfb5"><div style="display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap"><div><div style="font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#8a6422;font-weight:700">🏆 The Hall of Fame</div><h3 style="margin:5px 0">Meeting results</h3><p class="muted" style="margin:0">Every meeting. Every champion. One place.</p></div><div style="display:flex;gap:12px"><div style="text-align:center"><b style="font-size:24px">'+closedRows.length+'</b><div class="muted" style="font-size:11px">Meetings</div></div><div style="text-align:center"><b style="font-size:24px">'+champions+'</b><div class="muted" style="font-size:11px">Awards</div></div></div></div>'+(closedRows.length?'<label for="closedVotingMeetingSelect" style="display:block;margin-top:16px">Choose a meeting</label><select id="closedVotingMeetingSelect" style="width:100%;padding:12px;border-radius:10px" onchange="showClosedVotingResult(this.value)">'+meetingOptions+'</select><div id="closedVotingResultDetail" style="margin-top:14px"></div>':'<p class="muted" style="margin-top:14px">Your first set of meeting champions will appear here once voting is closed.</p>')+'</section>';
+  host.innerHTML='<h3 style="margin-top:24px">Meeting voting links</h3>'+(activeHtml||'<p class="muted">No active or draft voting links.</p>')+closedDashboard;
+  if(latest)showClosedVotingResult(latest.id); }catch(e){host.innerHTML='<p class="muted">Unable to load voting links: '+esc(e.message)+'</p>';}
 }
 function loadVotingDraftIntoForm(id){const v=(window.clubosVotingCache||[]).find(x=>x.id===id);if(!v)return;const match=(store.meetings||[]).findIndex(m=>String(m.number)===String(v.meeting?.number)&&m.date===v.meeting?.date);if(match<0){alert('This draft has no matching VPE meeting. Select the meeting from the VPE register to create a fresh draft.');return;}if($('voteSourceMeeting'))$('voteSourceMeeting').value=String(match);loadVotingFromVPEMeeting(String(match));window.clubosEditingVotingId=id;const btn=$('secretaryVotingPanel')?.querySelector('button[onclick="createMeetingVoting()"]');if(btn){btn.textContent='Save changes to draft';btn.onclick=()=>updateMeetingVoting(id);} $('secretaryVotingPanel')?.scrollIntoView({behavior:'smooth',block:'start'});}
 function copyMeetingVotingLink(token){const url=votingLink(token);if(navigator.clipboard?.writeText)navigator.clipboard.writeText(url).then(()=>alert('Meeting voting link copied')).catch(()=>prompt('Copy this voting link:',url));else prompt('Copy this voting link:',url);}

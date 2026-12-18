@@ -35,6 +35,7 @@
 <h2>Meeting Awards Voting</h2><p id="publicVoteMeeting" class="muted"></p><p id="publicVoteStatus" class="muted"></p>
 <form id="publicMeetingVoteForm">
 <p class="muted">Your ballot is anonymous. We do not ask for your name or email.</p>
+<div class="panel" style="margin:16px 0"><h3>Meeting attendance (optional)</h3><label for="publicVoteAttendanceName">Select your name only if you want to update attendance</label><select id="publicVoteAttendanceName"><option value="">Skip attendance update</option><option value="__guest__">I am a guest</option></select><p class="muted" style="font-size:13px;margin:8px 0 0">This is used only to update the meeting attendance register. Your name is sent separately for attendance and is never included with your ballot or feedback. Selecting a name does not identify, affect or change your vote. You can skip this or choose Guest.</p></div>
 <div id="publicVoteCategories"></div>
 <div class="panel" style="margin:20px 0"><h3>Meeting feedback</h3><label>Overall, how would you rate this meeting?</label><div class="grid" style="grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;text-align:center"><label><input type="radio" name="meetingFeedbackScore" value="1" required> 1<br><small>Needs work</small></label><label><input type="radio" name="meetingFeedbackScore" value="2"> 2<br><small>Fair</small></label><label><input type="radio" name="meetingFeedbackScore" value="3"> 3<br><small>Good</small></label><label><input type="radio" name="meetingFeedbackScore" value="4"> 4<br><small>Excellent</small></label></div><label for="meetingFeedbackComments">Additional comments (optional)</label><textarea id="meetingFeedbackComments" rows="3" maxlength="1500" placeholder="Share any suggestions or comments about the meeting…"></textarea></div>
 <button id="publicVoteSubmit" type="submit">Submit anonymous vote & feedback</button><p id="publicVoteMessage" role="status" class="muted"></p>
@@ -1872,6 +1873,8 @@ async function loadPublicMeetingVoting(token){
  try{
   const data=await rpc('clubos_voting_public',{p_token:token}),m=data.meeting||{};
   $('publicVoteMeeting').textContent=(m.title||'Meeting')+' · '+(m.date||'');
+  const attendanceSelect=$('publicVoteAttendanceName');
+  attendanceSelect.innerHTML='<option value="">Skip attendance update</option><option value="__guest__">I am a guest</option>'+((data.attendance_members||[]).map(x=>'<option value="'+esc(x.key)+'">'+esc(x.name)+'</option>').join(''));
   $('publicVoteStatus').textContent=data.status==='open'?'Voting is open. Your ballot and feedback are anonymous.':'This voting link is '+String(data.status||'unavailable')+'.';
   if(data.status!=='open'){form.style.display='none';return;}
   $('publicVoteCategories').innerHTML=votingCategoryDefs.map(([k,label])=>'<div style="margin:18px 0"><label for="publicVote_'+k+'">'+esc(label)+'</label><select id="publicVote_'+k+'" required><option value="">Select one</option>'+((m.categories?.[k]||[]).map(n=>'<option value="'+esc(n)+'">'+esc(n)+'</option>').join(''))+'</select></div>').join('');
@@ -1890,8 +1893,14 @@ async function loadPublicMeetingVoting(token){
     const score=Number(form.querySelector('input[name="meetingFeedbackScore"]:checked')?.value||0);
     if(score<1||score>4)throw Error('Please rate the meeting from 1 to 4.');
     await rpc('clubos_voting_submit',{p_token:token,p_anonymous_key:anonymousKey,p_selections:selections,p_feedback_score:score,p_feedback_comments:$('meetingFeedbackComments').value.trim()});
+    let attendanceNote='';
+    const attendanceChoice=attendanceSelect.value;
+    if(attendanceChoice&&attendanceChoice!=='__guest__'){
+     try{await rpc('clubos_voting_attendance',{p_token:token,p_member_key:attendanceChoice});attendanceNote=' Your attendance was updated separately.';}
+     catch(attendanceError){attendanceNote=' Your anonymous vote was submitted, but the separate attendance update could not be saved. Please contact the meeting Secretary.';}
+    }
     try{localStorage.setItem(storageKey+'-submitted','1');}catch(e){}
-    form.style.display='none';msg.textContent='Your anonymous votes and meeting feedback have been submitted. Thank you!';
+    form.style.display='none';msg.textContent='Your anonymous votes and meeting feedback have been submitted. Thank you!'+attendanceNote;
    }catch(e){msg.textContent='Submission not completed: '+e.message;btn.disabled=false;}
   });
  }catch(e){msg.textContent='Unable to load this voting link: '+e.message;form.style.display='none';}

@@ -20,7 +20,49 @@
 .cloud-account-detail button{font-size:12px}
 @media(max-width:600px){.cloud-account-menu{right:-4px;max-height:75vh}.cloud-account-trigger{width:42px;height:42px}}
 @media print{.cloud-account-shell{display:none!important}}
-</style><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script></head><body><div id="cloudGate" class="panel" style="max-width:650px;margin:30px auto"><h2>ClubOS cloud access</h2><div id="cloudAuth">
+</style><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+/* ClubOS UI polish: visual consistency without changing workflows */
+<style id="clubos-ui-polish">
+:root{--b:#004165;--m:#772432;--bg:#f5f7fa;--club-border:#e3e8ee;--club-ink:#243447;--club-muted:#667789}
+html{scroll-behavior:smooth}
+body{font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;background:var(--bg);color:var(--club-ink);line-height:1.5}
+.clubos-header{padding:20px clamp(16px,4vw,48px);box-shadow:0 2px 12px #002b451a}
+.clubos-header h1{letter-spacing:-.5px}
+.clubos-header nav{gap:7px;margin-top:16px}
+.clubos-header nav button{border-radius:8px;padding:9px 13px;font-size:13px;font-weight:600;transition:background .15s ease,border-color .15s ease}
+.clubos-header nav button:hover{background:#ffffff32;filter:none}
+main{max-width:1240px;margin:22px auto;padding:0 clamp(12px,2vw,22px)}
+.panel{border:1px solid var(--club-border);border-radius:13px;padding:clamp(15px,2vw,22px);margin:13px 0;box-shadow:0 2px 8px #142b3d08}
+h2{font-size:21px;letter-spacing:-.25px;margin-top:0}
+h3{letter-spacing:-.15px}
+button{font:600 13px/1.35 inherit;border-radius:8px;padding:10px 14px;transition:filter .15s ease,transform .15s ease,box-shadow .15s ease}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #3b9bd455;outline-offset:2px}
+button:active{transform:translateY(1px)}
+input,select,textarea{border:1px solid #cbd5df;border-radius:8px;min-height:40px;background:#fff;color:var(--club-ink)}
+input:focus,select:focus,textarea:focus{border-color:#4388aa;box-shadow:0 0 0 3px #4388aa18;outline:none}
+label{color:#34475a;line-height:1.4}
+.muted{color:var(--club-muted);line-height:1.45}
+.metric{letter-spacing:-.7px}
+table{font-variant-numeric:tabular-nums}
+th{color:#43566a;font-weight:700;white-space:nowrap;background:#f6f8fa}
+th,td{padding:11px 12px;vertical-align:middle}
+tbody tr:hover{background:#f8fafc}
+.actions{gap:8px}
+.warning{border-radius:8px}
+a{color:#075b83}
+@media(max-width:700px){
+ .clubos-header{padding:16px}
+ .clubos-header nav{display:flex;flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;padding:2px 0 8px;scrollbar-width:thin}
+ .clubos-header nav button{flex:0 0 auto;white-space:nowrap}
+ main{margin:14px auto;padding:0 12px}
+ .panel{margin:10px 0}
+ h2{font-size:19px}
+ th,td{padding:9px 10px}
+ .actions>button{max-width:100%}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{transition:none!important;animation:none!important}}
+</style>
+</head><body><div id="cloudGate" class="panel" style="max-width:650px;margin:30px auto"><h2>ClubOS cloud access</h2><div id="cloudAuth">
 <div class="actions" style="margin-bottom:18px"><button type="button" id="cloudSignInTab" onclick="cloudSetMode('signin')" aria-pressed="true">Sign in</button><button type="button" id="cloudSignUpTab" onclick="cloudSetMode('signup')" aria-pressed="false">Create an account</button></div>
 <p id="cloudAuthIntro" class="muted">Sign in to an existing ClubOS account.</p>
 <form id="cloudAuthForm" onsubmit="event.preventDefault();cloudSubmitAuth()">

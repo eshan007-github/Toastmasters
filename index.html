@@ -78,6 +78,26 @@ main textarea{min-height:88px;resize:vertical}
 .accountability-panel table{width:100%}
 @media(min-width:900px){main .panel>.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:700px){main .grid,main .panel>.grid,.accountability-fields{grid-template-columns:minmax(0,1fr);gap:12px}.accountability-panel h3{line-height:1.35}}
+</style><style id="clubos-header-layout-fix">
+header.clubos-header{padding:16px 28px 13px}
+header.clubos-header>.cloud-header-row{display:grid!important;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:18px;max-width:1440px;margin:0 auto}
+header.clubos-header>.cloud-header-row>div:first-child{min-width:0}
+header.clubos-header h1{font-size:24px;line-height:1.15;margin:0 0 4px}
+header.clubos-header .cloud-header-row>div:first-child>div{font-size:13px;line-height:1.35}
+header.clubos-header .cloud-account-shell{justify-self:end;align-self:center;position:relative}
+header.clubos-header .cloud-account-trigger{width:42px;height:42px}
+header.clubos-header nav{max-width:1440px;margin:13px auto 0;display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+header.clubos-header nav button{padding:8px 12px;font-size:12.5px;line-height:1.25;border-radius:7px}
+main{max-width:1280px;margin:17px auto;padding-left:18px;padding-right:18px}
+main>.warning{max-width:100%;margin:0 0 14px;padding:10px 14px;font-size:12.5px;line-height:1.45}
+@media(max-width:700px){
+ header.clubos-header{padding:14px 14px 11px}
+ header.clubos-header>.cloud-header-row{grid-template-columns:minmax(0,1fr) auto;gap:10px}
+ header.clubos-header h1{font-size:22px}
+ header.clubos-header nav{margin-top:11px;flex-wrap:nowrap;overflow-x:auto;gap:6px;padding:0 0 6px}
+ header.clubos-header nav button{padding:8px 10px;font-size:12px}
+ main{margin:12px auto;padding-left:10px;padding-right:10px}
+}
 </style></head><body><div id="cloudGate" class="panel" style="max-width:650px;margin:30px auto"><h2>ClubOS cloud access</h2><div id="cloudAuth">
 <div class="actions" style="margin-bottom:18px"><button type="button" id="cloudSignInTab" onclick="cloudSetMode('signin')" aria-pressed="true">Sign in</button><button type="button" id="cloudSignUpTab" onclick="cloudSetMode('signup')" aria-pressed="false">Create an account</button></div>
 <p id="cloudAuthIntro" class="muted">Sign in to an existing ClubOS account.</p>

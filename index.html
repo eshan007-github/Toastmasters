@@ -60,7 +60,25 @@ a{color:#245a78}
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{transition:none!important;animation:none!important}}
 </style>
-</head><body><div id="cloudGate" class="panel" style="max-width:650px;margin:30px auto"><h2>ClubOS cloud access</h2><div id="cloudAuth">
+<style id="clubos-layout-refinement">
+/* Balanced page orientation and form alignment */
+main{max-width:1280px}
+main>section>h2{margin:0 0 16px;padding:0 2px}
+main .grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));align-items:start;gap:16px}
+main .grid>div{min-width:0}
+main label{display:block;min-height:18px;margin:0 0 6px;line-height:1.35}
+main input,main select,main textarea{width:100%;max-width:100%;box-sizing:border-box}
+main textarea{min-height:88px;resize:vertical}
+.accountability-panel h3{margin:0 0 17px;padding-bottom:12px;border-bottom:1px solid #ece9e2}
+.accountability-fields{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));align-items:end}
+.accountability-fields>div{min-width:0}
+.accountability-summary{margin-top:15px}
+.accountability-panel .actions{margin:14px 0}
+.accountability-panel .scroll{margin-top:10px}
+.accountability-panel table{width:100%}
+@media(min-width:900px){main .panel>.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:700px){main .grid,main .panel>.grid,.accountability-fields{grid-template-columns:minmax(0,1fr);gap:12px}.accountability-panel h3{line-height:1.35}}
+</style></head><body><div id="cloudGate" class="panel" style="max-width:650px;margin:30px auto"><h2>ClubOS cloud access</h2><div id="cloudAuth">
 <div class="actions" style="margin-bottom:18px"><button type="button" id="cloudSignInTab" onclick="cloudSetMode('signin')" aria-pressed="true">Sign in</button><button type="button" id="cloudSignUpTab" onclick="cloudSetMode('signup')" aria-pressed="false">Create an account</button></div>
 <p id="cloudAuthIntro" class="muted">Sign in to an existing ClubOS account.</p>
 <form id="cloudAuthForm" onsubmit="event.preventDefault();cloudSubmitAuth()">
@@ -1500,7 +1518,7 @@ function arInit(){for(let k of ['accountability','inventory','stockLog','purchas
 function arRecord(r){return store.accountability.find(x=>x.role===r&&x.month===arMonth)}
 function arRows(r){let a=arRecord(r),rows=[['Report status',a?'Submitted':'Not submitted']];if(a){arFields[r].forEach((f,i)=>rows.push([f,a.values[i]??'']));if(r==='president')rows.push(['DCP points earned',Number(a.values[2])-Number(a.values[1])]);if(r==='saa')rows.push(['Necessary items checked',a.check]);rows.push(['Summary',a.summary||'—']);}if(r==='secretary'){for(let m of store.meetings.filter(m=>m.date.startsWith(arMonth))){rows.push(['Meeting '+m.number,m.date+' | '+m.theme]);roles.forEach((x,i)=>rows.push([x,nm(m.roles[i])]));m.speakers.forEach(s=>rows.push(['Speaker / evaluator',nm(s.member)+' / '+nm(s.evaluator)]));store.meetingWinners.filter(w=>w.meeting===m.number&&w.date===m.date).forEach(w=>rows.push([w.category,nm(w.member)]));}}if(r==='treasurer'){let names=[...new Set(store.reimbursements.filter(x=>[x.expenseDate,x.reimbursedDate].some(d=>String(d||'').startsWith(arMonth))).map(x=>x.name))];rows.push(['Reimbursement members',names.join(', ')||'None recorded']);}return rows;}
 function arTable(h,rows){return `<div class="scroll"><table><tr>${h.map(x=>`<th>${esc(x)}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map(x=>`<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</table></div>`}
-function arPanel(r){let a=arRecord(r)||{values:[]};return `<div class="panel"><h3>Monthly accountability · ${arRoles[r]}</h3>${field('Reporting month',`<input type="month" value="${arMonth}" onchange="arMonth=this.value||arMonth;render()">`)}<div class="grid">${arFields[r].map((f,i)=>field(f,`<input id="ar${r}${i}" type="number" min="0" step="${f.includes('INR')?'0.01':'1'}" value="${esc(a.values[i]??'')}">`)).join('')}${r==='saa'?field('All necessary items checked',`<select id="archeck"><option value="">Select status</option><option ${a.check==='Yes'?'selected':''}>Yes</option><option ${a.check==='Problem in progress'?'selected':''}>Problem in progress</option></select>`):''}</div>${field('Optional summary',`<textarea id="ars${r}" rows="3">${esc(a.summary||'')}</textarea>`)}<div class="actions"><button onclick="arSave('${r}')">Save monthly report</button><button onclick="arPDF('${r}')">Download report PDF</button></div>${arTable(['Metric','Value'],arRows(r))}</div>`}
+function arPanel(r){let a=arRecord(r)||{values:[]};return `<div class="panel accountability-panel"><h3>Monthly accountability · ${arRoles[r]}</h3><div class="grid accountability-fields">${field('Reporting month',`<input type="month" value="${arMonth}" onchange="arMonth=this.value||arMonth;render()">`)}${arFields[r].map((f,i)=>field(f,`<input id="ar${r}${i}" type="number" min="0" step="${f.includes('INR')?'0.01':'1'}" value="${esc(a.values[i]??'')}">`)).join('')}${r==='saa'?field('All necessary items checked',`<select id="archeck"><option value="">Select status</option><option ${a.check==='Yes'?'selected':''}>Yes</option><option ${a.check==='Problem in progress'?'selected':''}>Problem in progress</option></select>`):''}</div><div class="accountability-summary">${field('Optional summary',`<textarea id="ars${r}" rows="3">${esc(a.summary||'')}</textarea>`)}</div><div class="actions"><button onclick="arSave('${r}')">Save monthly report</button><button onclick="arPDF('${r}')">Download report PDF</button></div>${arTable(['Metric','Value'],arRows(r))}</div>`}
 function arSave(r){let values=arFields[r].map((f,i)=>val('ar'+r+i));if(values.some((v,i)=>v===''||!Number.isFinite(+v)||+v<0||(!arFields[r][i].includes('INR')&&!Number.isInteger(+v))))return alert('Enter valid nonnegative values for every metric.');let check=r==='saa'?val('archeck'):'';if(r==='saa'&&!check)return alert('Select checklist status');store.accountability=store.accountability.filter(x=>x.role!==r||x.month!==arMonth);store.accountability.push({role:r,month:arMonth,values,check,summary:val('ars'+r)});commit()}
 function arPDF(r){return clubosReportPDF(arRoles[r]+' monthly report · '+arMonth,['Metric','Value'],arRows(r),r==='president'?['president']:[r,'president'],r+'-'+arMonth+'.pdf')}
 function stockOpeningQty(item){

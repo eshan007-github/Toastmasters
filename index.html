@@ -124,6 +124,24 @@ main>.warning{max-width:100%;margin:0 0 14px;padding:10px 14px;font-size:12.5px;
 .accountability-panel .scroll tbody tr:hover{background:#fafbf9}
 @media(max-width:1050px){.accountability-panel .accountability-fields{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
 @media(max-width:560px){.accountability-panel{padding:16px 13px}.accountability-panel .accountability-fields{grid-template-columns:minmax(0,1fr)!important;gap:12px!important}.accountability-panel .accountability-fields label{min-height:0}.accountability-panel .actions button{flex:1 1 auto}.accountability-panel .scroll th:first-child,.accountability-panel .scroll td:first-child{width:auto}}
+</style><style id="clubos-meeting-report-layout">
+.accountability-panel .accountability-table-wrap{max-width:720px;margin:0 0 18px;border:1px solid #e5e8e8;border-radius:10px;overflow:hidden}
+.accountability-panel .accountability-table-wrap table{width:100%;table-layout:fixed}
+.accountability-panel .accountability-table-wrap th:first-child,.accountability-panel .accountability-table-wrap td:first-child{width:42%}
+.accountability-panel .accountability-table-wrap th,.accountability-panel .accountability-table-wrap td{padding:9px 13px;line-height:1.35}
+.meeting-report-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:14px;margin-top:8px;align-items:start}
+.meeting-report-card{min-width:0;border:1px solid #e1e5e5;border-radius:11px;background:#fff;overflow:hidden}
+.meeting-report-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 15px;background:#f4f6f5;border-bottom:1px solid #e6e9e8}
+.meeting-report-heading>div{display:grid;gap:4px;min-width:0}
+.meeting-report-heading strong{font-size:14px;color:#183f55}
+.meeting-report-heading>div span{font-size:12px;color:#687782}
+.meeting-report-count{flex-shrink:0;padding:4px 8px;border-radius:20px;background:#e8eeed;color:#52636b;font-size:11px}
+.meeting-report-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px;padding:4px 15px}
+.meeting-report-item{min-width:0;display:grid;gap:4px;padding:10px 0;border-bottom:1px solid #eef0ef}
+.meeting-report-item:nth-last-child(-n+2){border-bottom:0}
+.meeting-report-item span{font-size:11px;color:#71808a}
+.meeting-report-item strong{font-size:13px;line-height:1.4;font-weight:600;color:#2e3c45;overflow-wrap:anywhere}
+@media(max-width:600px){.meeting-report-list{grid-template-columns:minmax(0,1fr)}.meeting-report-grid{grid-template-columns:minmax(0,1fr)}.meeting-report-item:nth-last-child(2){border-bottom:1px solid #eef0ef}.meeting-report-item:last-child{border-bottom:0}}
 </style></head><body><div id="cloudGate" class="panel" style="max-width:650px;margin:30px auto"><h2>ClubOS cloud access</h2><div id="cloudAuth">
 <div class="actions" style="margin-bottom:18px"><button type="button" id="cloudSignInTab" onclick="cloudSetMode('signin')" aria-pressed="true">Sign in</button><button type="button" id="cloudSignUpTab" onclick="cloudSetMode('signup')" aria-pressed="false">Create an account</button></div>
 <p id="cloudAuthIntro" class="muted">Sign in to an existing ClubOS account.</p>
@@ -1563,7 +1581,17 @@ let arMonth=new Date().toLocaleDateString('en-CA').slice(0,7); if(!/^\d{4}-\d{2}
 function arInit(){for(let k of ['accountability','inventory','stockLog','purchaseRequests','meetingWinners'])store[k]??=[];}
 function arRecord(r){return store.accountability.find(x=>x.role===r&&x.month===arMonth)}
 function arRows(r){let a=arRecord(r),rows=[['Report status',a?'Submitted':'Not submitted']];if(a){arFields[r].forEach((f,i)=>rows.push([f,a.values[i]??'']));if(r==='president')rows.push(['DCP points earned',Number(a.values[2])-Number(a.values[1])]);if(r==='saa')rows.push(['Necessary items checked',a.check]);rows.push(['Summary',a.summary||'—']);}if(r==='secretary'){for(let m of store.meetings.filter(m=>m.date.startsWith(arMonth))){rows.push(['Meeting '+m.number,m.date+' | '+m.theme]);roles.forEach((x,i)=>rows.push([x,nm(m.roles[i])]));m.speakers.forEach(s=>rows.push(['Speaker / evaluator',nm(s.member)+' / '+nm(s.evaluator)]));store.meetingWinners.filter(w=>w.meeting===m.number&&w.date===m.date).forEach(w=>rows.push([w.category,nm(w.member)]));}}if(r==='treasurer'){let names=[...new Set(store.reimbursements.filter(x=>[x.expenseDate,x.reimbursedDate].some(d=>String(d||'').startsWith(arMonth))).map(x=>x.name))];rows.push(['Reimbursement members',names.join(', ')||'None recorded']);}return rows;}
-function arTable(h,rows){return `<div class="scroll"><table><tr>${h.map(x=>`<th>${esc(x)}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map(x=>`<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</table></div>`}
+function arTable(h,rows){
+ const meetingAt=rows.findIndex(r=>/^Meeting\\s/.test(String(r[0]||'')));
+ if(meetingAt<0)return `<div class="scroll accountability-table-wrap"><table><thead><tr>${h.map(x=>`<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(x=>`<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+ const summary=rows.slice(0,meetingAt),meetings=[];let current=null;
+ for(const row of rows.slice(meetingAt)){
+  if(/^Meeting\\s/.test(String(row[0]||''))){current={title:String(row[0]),meta:String(row[1]||''),details:[]};meetings.push(current);}
+  else if(current)current.details.push(row);
+ }
+ const summaryHtml=summary.length?`<div class="scroll accountability-table-wrap"><table><thead><tr>${h.map(x=>`<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${summary.map(r=>`<tr>${r.map(x=>`<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:'';
+ return summaryHtml+`<div class="meeting-report-list">${meetings.map(m=>`<section class="meeting-report-card"><div class="meeting-report-heading"><div><strong>${esc(m.title)}</strong><span>${esc(m.meta)}</span></div><span class="meeting-report-count">${m.details.length} entries</span></div><div class="meeting-report-grid">${m.details.map(r=>`<div class="meeting-report-item"><span>${esc(r[0])}</span><strong>${esc(r[1]??'—')||'—'}</strong></div>`).join('')}</div></section>`).join('')}</div>`;
+}
 function arPanel(r){let a=arRecord(r)||{values:[]};return `<div class="panel accountability-panel"><h3>Monthly accountability · ${arRoles[r]}</h3><div class="grid accountability-fields">${field('Reporting month',`<input type="month" value="${arMonth}" onchange="arMonth=this.value||arMonth;render()">`)}${arFields[r].map((f,i)=>field(f,`<input id="ar${r}${i}" type="number" min="0" step="${f.includes('INR')?'0.01':'1'}" value="${esc(a.values[i]??'')}">`)).join('')}${r==='saa'?field('All necessary items checked',`<select id="archeck"><option value="">Select status</option><option ${a.check==='Yes'?'selected':''}>Yes</option><option ${a.check==='Problem in progress'?'selected':''}>Problem in progress</option></select>`):''}</div><div class="accountability-summary">${field('Optional summary',`<textarea id="ars${r}" rows="3">${esc(a.summary||'')}</textarea>`)}</div><div class="actions"><button onclick="arSave('${r}')">Save monthly report</button><button onclick="arPDF('${r}')">Download report PDF</button></div>${arTable(['Metric','Value'],arRows(r))}</div>`}
 function arSave(r){let values=arFields[r].map((f,i)=>val('ar'+r+i));if(values.some((v,i)=>v===''||!Number.isFinite(+v)||+v<0||(!arFields[r][i].includes('INR')&&!Number.isInteger(+v))))return alert('Enter valid nonnegative values for every metric.');let check=r==='saa'?val('archeck'):'';if(r==='saa'&&!check)return alert('Select checklist status');store.accountability=store.accountability.filter(x=>x.role!==r||x.month!==arMonth);store.accountability.push({role:r,month:arMonth,values,check,summary:val('ars'+r)});commit()}
 function arPDF(r){return clubosReportPDF(arRoles[r]+' monthly report · '+arMonth,['Metric','Value'],arRows(r),r==='president'?['president']:[r,'president'],r+'-'+arMonth+'.pdf')}

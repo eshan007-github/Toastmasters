@@ -2446,6 +2446,72 @@ if(new URLSearchParams(window.location.search).get('reimburse')==='1'){loadPubli
   }
  };
 
+
+ /* VPE Meeting Planner is the source of truth for each member role link. */
+ function plannerRoleNames(m){
+  var out=(Array.isArray(roles)?roles:[]).slice(),count=Math.max(3,(m.speakers||[]).length);
+  for(var i=1;i<=count;i++)out.push('Speaker '+i,'Evaluator '+i);
+  return Array.from(new Set(out.map(function(x){return String(x||'').trim()}).filter(Boolean)));
+ }
+ function plannerMeetingForSheet(sh){
+  return (store.meetings||[]).find(function(m){return (sh.meetingNumber&&String(m.number)===String(sh.meetingNumber))||(!sh.meetingNumber&&String(sh.title||'').indexOf('Meeting '+String(m.number)+' ·')===0&&(!sh.date||sh.date===m.date))})||null;
+ }
+ function memberKeyForClaim(name){
+  var clean=String(name||'').trim(),found=roster().find(function(m){return String(m.name||'').trim().toLowerCase()===clean.toLowerCase()});
+  return found?found.key:(clean?'manual:'+clean:'');
+ }
+ function applyClaimsToMeeting(sh,st){
+  var m=plannerMeetingForSheet(sh);if(!m||!st)return;var changed=false;
+  (st.claims||[]).forEach(function(c){
+   var key=memberKeyForClaim(c.name),idx=roles.indexOf(c.role);
+   if(idx>=0){m.roles=m.roles||[];if(key&&m.roles[idx]!==key){m.roles[idx]=key;changed=true}return}
+   var sm=String(c.role||'').match(/^Speaker (\d+)$/),em=String(c.role||'').match(/^Evaluator (\d+)$/);
+   if(sm||em){var n=Number((sm||em)[1])-1;m.speakers=m.speakers||[];if(m.speakers[n]){var prop=sm?'member':'evaluator';if(key&&m.speakers[n][prop]!==key){m.speakers[n][prop]=key;changed=true}}}
+  });
+  if(changed){try{persist()}catch(e){console.warn('Could not sync role claims to Meeting Planner:',e)}}
+ }
+ function readPlannerDraft(){
+  return {number:String(G('meetnumber')&&G('meetnumber').value||'').trim(),date:String(G('meetdate')&&G('meetdate').value||'').trim(),theme:String(G('meettheme')&&G('meettheme').value||'').trim(),
+   roles:(Array.isArray(roles)?roles:[]).map(function(r,i){return meetingValue('role'+i)}),
+   speakers:Array.from(G('speakers')?G('speakers').querySelectorAll('.speaker'):[]).map(function(e){return {member:meetingValue(e.dataset.id+'m'),title:G(e.dataset.id+'t')?G(e.dataset.id+'t').value:'',evaluator:meetingValue(e.dataset.id+'e')}})};
+ }
+ function findSheetForMeeting(m){
+  return (store.roleSheets||[]).find(function(sh){return (sh.meetingNumber&&String(sh.meetingNumber)===String(m.number))||(!sh.meetingNumber&&String(sh.title||'').indexOf('Meeting '+String(m.number)+' ·')===0&&(!sh.date||sh.date===m.date))});
+ }
+ function syncMeetingSheet(sh,m){
+  var msg=G('rsPanelMsg'),desired=plannerRoleNames(m);
+  return admin(sh,'roles',{roles:desired}).then(function(){
+   var assignments=[];
+   (m.roles||[]).forEach(function(v,i){if(v)assignments.push({role:roles[i],name:nm(v)})});
+   (m.speakers||[]).forEach(function(sp,i){if(sp.member)assignments.push({role:'Speaker '+(i+1),name:nm(sp.member)});if(sp.evaluator)assignments.push({role:'Evaluator '+(i+1),name:nm(sp.evaluator)})});
+   return assignments.reduce(function(p,a){return p.then(function(){var existing=(cache[sh.token]&&cache[sh.token].claims||[]).find(function(c){return c.role===a.role});if(existing&&String(existing.name).toLowerCase()===String(a.name).toLowerCase())return;return admin(sh,'assign',a)})},Promise.resolve());
+  }).then(function(){sh.title='Meeting '+m.number+' · '+m.theme;sh.date=m.date;sh.meetingNumber=String(m.number);try{persist()}catch(e){}poll();if(msg){msg.className='rs-msg ok';msg.textContent='Meeting Planner and member link are synced. The same link remains active.'}});
+ }
+ function readPlannerForSync(){
+  var m=readPlannerDraft();m.speakers=m.speakers||[];return m;
+ }
+ if(window.roleSignup)window.roleSignup.create=function(){
+  if(!canManage())return alert('Only the VPE can generate the meeting role link.');
+  var m=readPlannerForSync();if(!m.number||!m.date||!m.theme)return alert('Complete the meeting number, date and theme in the Meeting Planner first.');
+  var sh=findSheetForMeeting(m),msg=G('rsPanelMsg');if(!msg)return;
+  if(sh){msg.className='rs-msg';msg.textContent='Syncing the existing meeting link…';return syncMeetingSheet(sh,m).catch(function(e){msg.className='rs-msg err';msg.textContent=nice(e)})}
+  var title='Meeting '+m.number+' · '+m.theme,roleNames=plannerRoleNames(m),members=[];
+  try{members=Array.from(new Set(currentValidVPMMembers().map(function(x){return String(x.name||'').trim()}).filter(Boolean))).sort(function(a,b){return a.localeCompare(b)})}catch(e){}
+  msg.className='rs-msg';msg.textContent='Creating link from the Meeting Planner…';
+  rpc('clubos_roles_create',{p_club:cloudId,p_title:title,p_date:m.date,p_roles:roleNames,p_members:members}).then(function(r){
+   if(!Array.isArray(store.roleSheets))store.roleSheets=[];
+   sh={token:r.token,adminToken:r.admin_token,title:title,date:m.date,meetingNumber:String(m.number),created:new Date().toISOString()};
+   store.roleSheets.push(sh);persist();return syncMeetingSheet(sh,m);
+  }).then(function(){msg.className='rs-msg ok';msg.textContent='One live link created and connected to this Meeting Planner entry.';paintSheets()}).catch(function(e){msg.className='rs-msg err';msg.textContent=nice(e)});
+ };
+ var originalMeetingSave=meetingSave;
+ meetingSave=function(){
+  var draft=readPlannerDraft();originalMeetingSave.apply(this,arguments);
+  if(!draft.number||!draft.date||!draft.theme)return;
+  var saved=(store.meetings||[]).find(function(m){return String(m.number)===String(draft.number)&&m.date===draft.date})||null,sh=saved&&findSheetForMeeting(saved);
+  if(sh)syncMeetingSheet(sh,saved).catch(function(e){var msg=G('rsPanelMsg');if(msg){msg.className='rs-msg err';msg.textContent='Meeting saved, but link sync failed: '+nice(e)}});
+ };
+
  var tok=new URLSearchParams(location.search).get('roles');if(tok)loadPublic(tok);
  setInterval(poll,VPE_POLL);
  document.addEventListener('visibilitychange',function(){if(!document.hidden)poll()});

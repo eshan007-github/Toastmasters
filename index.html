@@ -1807,7 +1807,27 @@ async function cloudChangeLoginEmail(){let input=$('cloudNewEmail'),email=input.
 async function cloudInviteOfficer(){try{await rpc('clubos_invite',{p_club:cloudId,p_email:$('inviteEmail').value,p_role:$('inviteRole').value});alert('Email authorized. Ask officer to register or sign in with this email.')}catch(e){alert(e.message)}}
 async function cloudLogout(){await cloudQueue;if(cloudFailed&&!confirm('Leave with unsaved changes?'))return;await cloud.auth.signOut();location.reload()}
 window.addEventListener('beforeunload',e=>{if(cloudFailed||$('cloudStatus').textContent==='Saving…'){e.preventDefault();e.returnValue=''}});
-if(cloud)cloud.auth.getSession().then(({data,error})=>{if(error){cloudMsg('Unable to restore sign-in: '+error.message);return;}if(data.session)cloudMenu().catch(e=>cloudMsg('Signed in, but unable to open ClubOS: '+e.message));}).catch(e=>cloudMsg('Unable to check sign-in: '+e.message));else cloudMsg('Unable to load Supabase library.');
+let cloudMenuPromise=null,cloudSessionReady=false;
+async function openClubChooserAfterAuth(){
+ if(cloudMenuPromise)return cloudMenuPromise;
+ cloudMenuPromise=(async()=>{
+  const {data,error}=await cloud.auth.getSession();
+  if(error)throw error;
+  if(!data.session){$('cloudAuth').hidden=false;$('cloudChoose').hidden=true;return;}
+  cloudSessionReady=true;
+  await cloudMenu();
+ })();
+ try{return await cloudMenuPromise;}finally{cloudMenuPromise=null;}
+}
+if(cloud){
+ cloud.auth.onAuthStateChange((event,session)=>{
+  if((event==='SIGNED_IN'||event==='INITIAL_SESSION'||event==='TOKEN_REFRESHED')&&session){
+   queueMicrotask(()=>openClubChooserAfterAuth().catch(e=>cloudMsg('Signed in, but unable to load your clubs: '+e.message)));
+  }
+  if(event==='SIGNED_OUT'){cloudSessionReady=false;$('cloudAuth').hidden=false;$('cloudChoose').hidden=true;}
+ });
+ openClubChooserAfterAuth().catch(e=>cloudMsg('Unable to restore sign-in: '+e.message));
+}else cloudMsg('Unable to load Supabase library.');
 
 /* Consolidated live officer reports: read-only projections of the shared club store. */
 function linkedTreasurerMetrics(){

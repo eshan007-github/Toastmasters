@@ -2432,7 +2432,6 @@ if(new URLSearchParams(window.location.search).get('reimburse')==='1'){loadPubli
    var speakers=G('speakers')?G('speakers').querySelectorAll('.speaker').length:0;
    var topics=G('tableTopics')?G('tableTopics').querySelectorAll('.table-topic').length:0;
    for(var i=1;i<=Math.max(3,speakers);i++){roleNames.push('Speaker '+i,'Evaluator '+i)}
-   for(var j=1;j<=Math.max(3,topics);j++)roleNames.push('Table Topics Speaker '+j);
    roleNames=Array.from(new Set(roleNames));
    var names=[];try{names=Array.from(new Set(currentValidVPMMembers().map(function(m){return String(m.name||'').trim()}).filter(Boolean))).sort(function(a,b){return a.localeCompare(b)})}catch(e){}
    var msg=G('rsPanelMsg');if(!msg)return;

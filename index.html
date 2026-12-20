@@ -649,10 +649,13 @@ function legacyPhoneNumber(value){
  return text&&!text.includes('@')&&/^[+()\d\s-]+$/.test(text)&&digits.length>=7&&digits.length<=15?text:'';
 }
 function phoneLink(value){
- const raw=String(value??'').trim(),dial=raw.replace(/[^+\\d]/g,'');
+ const raw=String(value??'').trim();
  if(!raw)return '—';
- if(dial.replace(/\\D/g,'').length<7||dial.replace(/\\D/g,'').length>15)return esc(raw);
- return '<a href="tel:'+esc(dial)+'" style="color:inherit;text-decoration:underline;text-underline-offset:2px">'+esc(raw)+'</a>';
+ // Keep only a leading plus and digits in the actual dial target.
+ const dial=(raw.startsWith('+')?'+':'')+raw.replace(/\\D/g,'');
+ const digits=dial.replace(/\\D/g,'');
+ if(digits.length<7||digits.length>15)return esc(raw);
+ return '<a href="tel:'+esc(dial)+'" aria-label="Call '+esc(raw)+'" style="color:inherit;text-decoration:underline;text-underline-offset:2px;cursor:pointer;touch-action:manipulation">'+esc(raw)+'</a>';
 }
 function memberContact(record){
  if(!record)return '';

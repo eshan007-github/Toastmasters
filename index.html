@@ -2385,7 +2385,7 @@ if(new URLSearchParams(window.location.search).get('reimburse')==='1'){loadPubli
  function poll(){
   if(document.hidden||!G('rsSheets'))return;
   var list=((typeof store==='object'&&store&&store.roleSheets)||[]).slice(-8);
-  list.forEach(function(sh){rpc('clubos_roles_admin',{p_admin_token:sh.adminToken,p_action:'get',p_role:null,p_name:null,p_roles:null}).then(function(st){cache[sh.token]=st;delete loadErr[sh.token];paintSheets()}).catch(function(e){var m=nice(e);if(/no longer exists/i.test(m))loadErr[sh.token]='This link was removed from the database.';else if(/not set up/i.test(m))loadErr[sh.token]=m;paintSheets()})});
+  list.forEach(function(sh){rpc('clubos_roles_admin',{p_admin_token:sh.adminToken,p_action:'get',p_role:null,p_name:null,p_roles:null}).then(function(st){cache[sh.token]=st;delete loadErr[sh.token];applyClaimsToMeeting(sh,st);paintSheets()}).catch(function(e){var m=nice(e);if(/no longer exists/i.test(m))loadErr[sh.token]='This link was removed from the database.';else if(/not set up/i.test(m))loadErr[sh.token]=m;paintSheets()})});
  }
  function onSheetClick(ev){
   var b=ev.target.closest('button[data-act]');if(!b)return;var card=b.closest('[data-sheet]');if(!card)return;

@@ -1582,11 +1582,11 @@ function arInit(){for(let k of ['accountability','inventory','stockLog','purchas
 function arRecord(r){return store.accountability.find(x=>x.role===r&&x.month===arMonth)}
 function arRows(r){let a=arRecord(r),rows=[['Report status',a?'Submitted':'Not submitted']];if(a){arFields[r].forEach((f,i)=>rows.push([f,a.values[i]??'']));if(r==='president')rows.push(['DCP points earned',Number(a.values[2])-Number(a.values[1])]);if(r==='saa')rows.push(['Necessary items checked',a.check]);rows.push(['Summary',a.summary||'—']);}if(r==='secretary'){for(let m of store.meetings.filter(m=>m.date.startsWith(arMonth))){rows.push(['Meeting '+m.number,m.date+' | '+m.theme]);roles.forEach((x,i)=>rows.push([x,nm(m.roles[i])]));m.speakers.forEach(s=>rows.push(['Speaker / evaluator',nm(s.member)+' / '+nm(s.evaluator)]));store.meetingWinners.filter(w=>w.meeting===m.number&&w.date===m.date).forEach(w=>rows.push([w.category,nm(w.member)]));}}if(r==='treasurer'){let names=[...new Set(store.reimbursements.filter(x=>[x.expenseDate,x.reimbursedDate].some(d=>String(d||'').startsWith(arMonth))).map(x=>x.name))];rows.push(['Reimbursement members',names.join(', ')||'None recorded']);}return rows;}
 function arTable(h,rows){
- const meetingAt=rows.findIndex(r=>/^Meeting\\s/.test(String(r[0]||'')));
+ const meetingAt=rows.findIndex(r=>/^Meeting\s/.test(String(r[0]||'')));
  if(meetingAt<0)return `<div class="scroll accountability-table-wrap"><table><thead><tr>${h.map(x=>`<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(x=>`<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
  const summary=rows.slice(0,meetingAt),meetings=[];let current=null;
  for(const row of rows.slice(meetingAt)){
-  if(/^Meeting\\s/.test(String(row[0]||''))){current={title:String(row[0]),meta:String(row[1]||''),details:[]};meetings.push(current);}
+  if(/^Meeting\s/.test(String(row[0]||''))){current={title:String(row[0]),meta:String(row[1]||''),details:[]};meetings.push(current);}
   else if(current)current.details.push(row);
  }
  const summaryHtml=summary.length?`<div class="scroll accountability-table-wrap"><table><thead><tr>${h.map(x=>`<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${summary.map(r=>`<tr>${r.map(x=>`<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:'';

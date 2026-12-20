@@ -2286,7 +2286,7 @@ if(new URLSearchParams(window.location.search).get('reimburse')==='1'){loadPubli
  '.rs-live{font-size:12px;color:#17612a}.rs-live.off{color:#a33}.rs-box{background:#fff;border:1px solid #e0e4e9;border-radius:12px;padding:16px;margin:14px 0;box-shadow:0 2px 6px #00000009}'+
  '.rs-role{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px;border:1px solid #e0e4e9;border-radius:10px;margin:8px 0;background:#fff}.rs-role.taken{background:#f3f5f7;color:#667487}.rs-role.mine{background:#e6f5ea;border-color:#8cc99b;color:#17612a}'+
  '.rs-role b{font-size:15px}.rs-who{font-size:13px;margin-top:2px}.rs-role button{min-height:44px;min-width:112px}.rs-ghost{background:#fff!important;color:#772432!important;border:1px solid #772432!important}'+
- '.rs-msg{min-height:20px;font-size:14px;margin:8px 0}.rs-msg.err{color:#a11}.rs-msg.ok{color:#17612a}';
+ '.rs-msg{min-height:20px;font-size:14px;margin:8px 0}.rs-msg.err{color:#a11}.rs-msg.ok{color:#17612a}'+\n '.rs-inline{margin-top:18px;padding:14px 15px;border:1px solid #e3e7e6;border-radius:10px;background:#fbfcfb}.rs-inline-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.rs-inline-head strong{font-size:14px;color:#183f55}.rs-inline-head p{margin:4px 0 0;font-size:12px}.rs-inline .rs-card{margin:12px 0 0;background:#fff}.rs-inline .rs-card table{min-width:0}.rs-inline .rs-card .scroll{max-width:100%;overflow-x:auto}';
  document.head.appendChild(css);
 
  /* ---------------- members: the shared link ---------------- */
@@ -2342,7 +2342,7 @@ if(new URLSearchParams(window.location.search).get('reimburse')==='1'){loadPubli
  }
 
  /* ---------------- VPE / President: create and manage links ---------------- */
- function canManage(){try{return ['vpe','president'].indexOf(String(cloudRole||'').toLowerCase())>=0}catch(e){return false}}
+ function canManage(){try{return String(cloudRole||'').trim().toLowerCase()==='vpe'}catch(e){return false}}
  function admin(sh,action,extra){
   extra=extra||{};
   return rpc('clubos_roles_admin',{p_admin_token:sh.adminToken,p_action:action,p_role:extra.role||null,p_name:extra.name||null,p_roles:extra.roles||null}).then(function(st){
@@ -2350,11 +2350,7 @@ if(new URLSearchParams(window.location.search).get('reimburse')==='1'){loadPubli
   });
  }
  function panelHTML(){
-  if(!draft.date){try{draft.date=typeof vpmCurrentDate==='function'?vpmCurrentDate():new Date().toISOString().slice(0,10)}catch(e){draft.date=new Date().toISOString().slice(0,10)}}
-  return '<div class="panel" id="roleSignupPanel"><h3>Meeting role sign-up · live link</h3><p class="muted">Create a link and share it in your members\' group. Members choose their own role; each role can be taken by one person only, and everyone sees changes within a few seconds.</p>'+
-   '<div class="grid"><div><label for="rsNewTitle">Meeting title</label><input id="rsNewTitle" maxlength="120" value="'+E(draft.title)+'" oninput="roleSignup.draft(\'title\',this.value)"></div><div><label for="rsNewDate">Meeting date</label><input id="rsNewDate" type="date" value="'+E(draft.date)+'" oninput="roleSignup.draft(\'date\',this.value)"></div></div>'+
-   '<label for="rsNewRoles" style="margin-top:12px">Roles on offer (one per line)</label><textarea id="rsNewRoles" rows="8" oninput="roleSignup.draft(\'roles\',this.value)">'+E(draft.roles)+'</textarea>'+
-   '<div class="actions"><button type="button" onclick="roleSignup.create()">Create sign-up link</button></div><div class="rs-msg" id="rsPanelMsg"></div><div id="rsSheets"></div></div>';
+  return '<div class="rs-inline" id="roleSignupPanel"><div class="rs-inline-head"><div><strong>Live meeting role link</strong><p class="muted">Share one public link so members can choose their roles. No sign-in required.</p></div><button type="button" onclick="roleSignup.create()">Generate / share link</button></div><div class="rs-msg" id="rsPanelMsg" role="status"></div><div id="rsSheets"></div></div>';
  }
  function cardHTML(sh){
   var st=cache[sh.token],err=loadErr[sh.token],url=sheetUrl(sh.token);
@@ -2411,7 +2407,11 @@ if(new URLSearchParams(window.location.search).get('reimburse')==='1'){loadPubli
  }
  function mount(){
   var host=G('vpeView');if(!host||!canManage()||G('roleSignupPanel'))return;
-  host.insertAdjacentHTML('afterbegin',panelHTML());
+  var planner=Array.from(host.querySelectorAll('.panel')).find(function(p){
+   return Array.from(p.querySelectorAll('h3')).some(function(h){return h.textContent.trim().toLowerCase()==='meeting planner'});
+  });
+  if(!planner)return;
+  planner.insertAdjacentHTML('beforeend',panelHTML());
   G('rsSheets').addEventListener('click',onSheetClick);
   paintSheets();poll();
  }
@@ -2421,16 +2421,27 @@ if(new URLSearchParams(window.location.search).get('reimburse')==='1'){loadPubli
  window.roleSignup={
   draft:function(k,v){draft[k]=v},
   create:function(){
-   if(!canManage())return alert('Only the VPE or President can create a role sign-up link.');
-   var title=String(draft.title||'').trim(),roles=String(draft.roles||'').split('\n').map(function(x){return x.trim()}).filter(Boolean),msg=G('rsPanelMsg');
-   if(!title)return alert('Enter a meeting title.');if(!roles.length)return alert('Add at least one role.');
+   if(!canManage())return alert('Only the VPE can generate the meeting role link.');
+   var number=String(G('meetnumber')&&G('meetnumber').value||'').trim();
+   var date=String(G('meetdate')&&G('meetdate').value||'').trim();
+   var theme=String(G('meettheme')&&G('meettheme').value||'').trim();
+   if(!number||!date||!theme)return alert('Complete the meeting number, date and theme in the Meeting Planner first.');
+   var title='Meeting '+number+' · '+theme;
+   var roleNames=(Array.isArray(roles)?roles:[]).map(function(r){return String(r||'').trim()}).filter(Boolean);
+   var speakers=G('speakers')?G('speakers').querySelectorAll('.speaker').length:0;
+   var topics=G('tableTopics')?G('tableTopics').querySelectorAll('.table-topic').length:0;
+   for(var i=1;i<=Math.max(3,speakers);i++){roleNames.push('Speaker '+i,'Evaluator '+i)}
+   for(var j=1;j<=Math.max(3,topics);j++)roleNames.push('Table Topics Speaker '+j);
+   roleNames=Array.from(new Set(roleNames));
    var names=[];try{names=Array.from(new Set(currentValidVPMMembers().map(function(m){return String(m.name||'').trim()}).filter(Boolean))).sort(function(a,b){return a.localeCompare(b)})}catch(e){}
-   msg.className='rs-msg';msg.textContent='Creating link…';
-   rpc('clubos_roles_create',{p_club:cloudId,p_title:title,p_date:draft.date||'',p_roles:roles,p_members:names}).then(function(r){
+   var msg=G('rsPanelMsg');if(!msg)return;
+   msg.className='rs-msg';msg.textContent='Creating public link…';
+   rpc('clubos_roles_create',{p_club:cloudId,p_title:title,p_date:date,p_roles:roleNames,p_members:names}).then(function(r){
     if(!Array.isArray(store.roleSheets))store.roleSheets=[];
-    store.roleSheets.push({token:r.token,adminToken:r.admin_token,title:title,date:draft.date||'',created:new Date().toISOString()});
-    try{persist()}catch(e){alert('The link was created, but saving it to your club records failed: '+e.message+'\nReload and create it again.')}
-    render();paintSheets();var m=G('rsPanelMsg');if(m){m.className='rs-msg ok';m.textContent='Link created. Copy it or share it on WhatsApp below.'}poll();
+    store.roleSheets.push({token:r.token,adminToken:r.admin_token,title:title,date:date,created:new Date().toISOString()});
+    try{persist()}catch(e){msg.className='rs-msg err';msg.textContent='Link created, but saving it to club records failed: '+e.message;return}
+    msg.className='rs-msg ok';msg.textContent='Link created. Copy it or share it below.';
+    paintSheets();poll();
    }).catch(function(e){msg.className='rs-msg err';msg.textContent=nice(e)});
   }
  };

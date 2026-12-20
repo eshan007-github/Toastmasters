@@ -2479,13 +2479,13 @@ if(new URLSearchParams(window.location.search).get('reimburse')==='1'){loadPubli
   return (store.roleSheets||[]).find(function(sh){return (sh.meetingNumber&&String(sh.meetingNumber)===String(m.number))||(!sh.meetingNumber&&String(sh.title||'').indexOf('Meeting '+String(m.number)+' ·')===0&&(!sh.date||sh.date===m.date))});
  }
  function syncMeetingSheet(sh,m){
-  var msg=G('rsPanelMsg'),desired=plannerRoleNames(m);
-  return admin(sh,'roles',{roles:desired}).then(function(){
-   var assignments=[];
-   (m.roles||[]).forEach(function(v,i){if(v)assignments.push({role:roles[i],name:nm(v)})});
-   (m.speakers||[]).forEach(function(sp,i){if(sp.member)assignments.push({role:'Speaker '+(i+1),name:nm(sp.member)});if(sp.evaluator)assignments.push({role:'Evaluator '+(i+1),name:nm(sp.evaluator)})});
-   return assignments.reduce(function(p,a){return p.then(function(){var existing=(cache[sh.token]&&cache[sh.token].claims||[]).find(function(c){return c.role===a.role});if(existing&&String(existing.name).toLowerCase()===String(a.name).toLowerCase())return;return admin(sh,'assign',a)})},Promise.resolve());
-  }).then(function(){sh.title='Meeting '+m.number+' · '+m.theme;sh.date=m.date;sh.meetingNumber=String(m.number);try{persist()}catch(e){}poll();if(msg){msg.className='rs-msg ok';msg.textContent='Meeting Planner and member link are synced. The same link remains active.'}});
+  var msg=G('rsPanelMsg'),desired=plannerRoleNames(m),assignments=[],members=[];
+  try{members=Array.from(new Set(currentValidVPMMembers().map(function(x){return String(x.name||'').trim()}).filter(Boolean))).sort(function(a,b){return a.localeCompare(b)})}catch(e){}
+  (m.roles||[]).forEach(function(v,i){if(v)assignments.push({role:roles[i],name:nm(v)})});
+  (m.speakers||[]).forEach(function(sp,i){if(sp.member)assignments.push({role:'Speaker '+(i+1),name:nm(sp.member)});if(sp.evaluator)assignments.push({role:'Evaluator '+(i+1),name:nm(sp.evaluator)})});
+  return rpc('clubos_roles_sync_meeting',{p_admin_token:sh.adminToken,p_title:'Meeting '+m.number+' · '+m.theme,p_date:m.date,p_roles:desired,p_members:members,p_assignments:assignments}).then(function(st){
+   cache[sh.token]=st;delete loadErr[sh.token];sh.title='Meeting '+m.number+' · '+m.theme;sh.date=m.date;sh.meetingNumber=String(m.number);try{persist()}catch(e){}paintSheets();if(msg){msg.className='rs-msg ok';msg.textContent='Meeting Planner and member role link are synced. The same link remains active.'}return st;
+  });
  }
  function readPlannerForSync(){
   var m=readPlannerDraft();m.speakers=m.speakers||[];return m;

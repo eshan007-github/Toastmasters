@@ -651,11 +651,25 @@ function legacyPhoneNumber(value){
 function phoneLink(value){
  const raw=String(value??'').trim();
  if(!raw)return '—';
- // Keep only a leading plus and digits in the actual dial target.
- const dial=(raw.startsWith('+')?'+':'')+raw.replace(/\\D/g,'');
- const digits=dial.replace(/\\D/g,'');
+ const digits=raw.replace(/\\D/g,'');
+ // ClubOS India: display Indian mobile numbers consistently as +91 XXXXX XXXXX.
+ let dial=raw.startsWith('+')?('+'+digits):digits;
+ let display=raw;
+ if(digits.length===10){
+  dial='+91'+digits;
+  display='+91 '+digits.slice(0,5)+' '+digits.slice(5);
+ }else if(digits.length===12&&digits.startsWith('91')){
+  dial='+'+digits;
+  display='+91 '+digits.slice(2,7)+' '+digits.slice(7);
+ }else if(digits.length===11&&digits.startsWith('0')){
+  dial='+91'+digits.slice(1);
+  display='+91 '+digits.slice(1,6)+' '+digits.slice(6);
+ }else if(digits.length===10&&raw.startsWith('+91')){
+  dial='+91'+digits;
+  display='+91 '+digits.slice(0,5)+' '+digits.slice(5);
+ }
  if(digits.length<7||digits.length>15)return esc(raw);
- return '<a href="tel:'+esc(dial)+'" aria-label="Call '+esc(raw)+'" style="color:inherit;text-decoration:underline;text-underline-offset:2px;cursor:pointer;touch-action:manipulation">'+esc(raw)+'</a>';
+ return '<a href="tel:'+esc(dial)+'" aria-label="Call '+esc(display)+'" style="color:inherit;text-decoration:underline;text-underline-offset:2px;cursor:pointer;touch-action:manipulation">'+esc(display)+'</a>';
 }
 function memberContact(record){
  if(!record)return '';

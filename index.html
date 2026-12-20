@@ -651,7 +651,7 @@ function legacyPhoneNumber(value){
 function phoneLink(value){
  const raw=String(value??'').trim();
  if(!raw)return '—';
- const digits=raw.replace(/\\D/g,'');
+ const digits=raw.replace(/\D/g,'');
  // ClubOS India: display Indian mobile numbers consistently as +91 XXXXX XXXXX.
  let dial=raw.startsWith('+')?('+'+digits):digits;
  let display=raw;

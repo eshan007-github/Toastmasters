@@ -2537,10 +2537,21 @@ if(new URLSearchParams(window.location.search).get('reimburse')==='1'){loadPubli
    if(busy)return;busy=true;msg('Saving…');
    return rpc(fn,args).then(function(d){state=d;draw();msg(okText,'ok')}).catch(function(e){msg(nice(e),'err');return refresh()}).then(function(){busy=false},function(){busy=false});
   }
+  function collectSpeechDetails(){
+   return new Promise(function(resolve){
+    var o=document.createElement('div');o.style.cssText='position:fixed;inset:0;z-index:100000;background:#102a43b8;display:grid;place-items:center;padding:16px';
+    o.innerHTML='<div style="background:#fff;color:#263342;border-radius:14px;padding:20px;width:min(460px,100%);max-height:90vh;overflow:auto"><h3 style="margin-top:0">Your prepared speech</h3><p class="muted">Add the details for this speech before confirming your role.</p><label>Pathway</label><input id="rsSpeechPath" maxlength="120" placeholder="Enter your pathway"><div class="grid"><div><label>Level</label><select id="rsSpeechLevel"><option value="">Select level</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></div><div><label>Project</label><select id="rsSpeechProject"><option value="">Select project</option><option>1</option><option>2</option><option>3</option><option>4</option></select></div></div><label>Speech title</label><input id="rsSpeechTitle" maxlength="180" placeholder="Enter your speech title"><p id="rsSpeechError" class="muted" style="color:#9b2c2c"></p><div class="actions"><button type="button" id="rsSpeechSave">Confirm speaker role</button><button type="button" id="rsSpeechCancel">Cancel</button></div></div>';
+    document.body.appendChild(o);var done=function(v){o.remove();resolve(v)};o.querySelector('#rsSpeechCancel').onclick=function(){done(null)};o.querySelector('#rsSpeechSave').onclick=function(){var d={pathway:o.querySelector('#rsSpeechPath').value.trim(),level:Number(o.querySelector('#rsSpeechLevel').value),project:Number(o.querySelector('#rsSpeechProject').value),title:o.querySelector('#rsSpeechTitle').value.trim()};if(d.pathway.length<2||!d.level||!d.project||d.title.length<2){o.querySelector('#rsSpeechError').textContent='Complete pathway, level, project and speech title.';return}done(d)};o.querySelector('#rsSpeechPath').focus();
+   });
+  }
+  function takeRole(role,name){
+   if(!/^Speaker [1-9][0-9]*$/.test(role))return act('clubos_roles_claim',{p_token:token,p_role:role,p_name:name,p_claim_key:key},'✅ You are signed up as '+role+'.');
+   collectSpeechDetails().then(function(d){if(!d)return;if(busy)return;busy=true;msg('Saving your speaker role and speech details…');return rpc('clubos_roles_claim',{p_token:token,p_role:role,p_name:name,p_claim_key:key}).then(function(st){return rpc('clubos_roles_speech_details_save',{p_token:token,p_role:role,p_name:name,p_claim_key:key,p_pathway:d.pathway,p_level:d.level,p_project:d.project,p_title:d.title}).then(function(){state=st;draw();msg('✅ Speaker role and speech details saved.','ok')})}).catch(function(e){msg(nice(e),'err');return refresh()}).then(function(){busy=false},function(){busy=false})});
+  }
   G('rsRoles').addEventListener('click',function(ev){
    var b=ev.target.closest('button');if(!b)return;
    if(b.dataset.take!==undefined){var name=myName();if(!name){msg('Please choose your name first, then pick a role.','err');G('rsName').focus();return}
-    act('clubos_roles_claim',{p_token:token,p_role:b.dataset.take,p_name:name,p_claim_key:key},'✅ You are signed up as '+b.dataset.take+'.')}
+    takeRole(b.dataset.take,name)}
    else if(b.dataset.drop!==undefined){if(!confirm('Withdraw from "'+b.dataset.drop+'"? It will become available to other members.'))return;act('clubos_roles_release',{p_token:token,p_role:b.dataset.drop,p_claim_key:key},'You withdrew from '+b.dataset.drop+'. It is available again.')}
   });
   refresh();setInterval(function(){if(!document.hidden&&!busy)refresh()},MEMBER_POLL);
@@ -2590,7 +2601,7 @@ if(new URLSearchParams(window.location.search).get('reimburse')==='1'){loadPubli
  function poll(){
   if(document.hidden||!G('rsSheets'))return;
   var list=((typeof store==='object'&&store&&store.roleSheets)||[]).slice(-8);
-  list.forEach(function(sh){rpc('clubos_roles_admin',{p_admin_token:sh.adminToken,p_action:'get',p_role:null,p_name:null,p_roles:null}).then(function(st){cache[sh.token]=st;delete loadErr[sh.token];if(applyClaimsToMeeting(sh,st)){var linkedMeeting=plannerMeetingForSheet(sh);if(linkedMeeting)syncMeetingSheet(sh,linkedMeeting).catch(function(e){console.warn('Could not open evaluator slot:',e)})}paintSheets()}).catch(function(e){var m=nice(e);if(/no longer exists/i.test(m))loadErr[sh.token]='This link was removed from the database.';else if(/not set up/i.test(m))loadErr[sh.token]=m;paintSheets()})});
+  list.forEach(function(sh){rpc('clubos_roles_admin',{p_admin_token:sh.adminToken,p_action:'get',p_role:null,p_name:null,p_roles:null}).then(function(st){cache[sh.token]=st;delete loadErr[sh.token];var claimsChanged=applyClaimsToMeeting(sh,st),linkedMeeting=plannerMeetingForSheet(sh);rpc('clubos_roles_speech_details_admin',{p_admin_token:sh.adminToken}).then(function(details){var changed=false;(details||[]).forEach(function(d){var mt=plannerMeetingForSheet(sh),n=Number(String(d.role).match(/^Speaker (\\d+)$/)?.[1])-1,sp=mt&&(mt.speakers||[])[n];if(sp&&sp.member&&nm(sp.member)===d.member_name){if(sp.path!==d.pathway||String(sp.level)!==String(d.level)||String(sp.project)!==String(d.project)||sp.title!==d.speech_title){Object.assign(sp,{path:d.pathway,level:String(d.level),project:String(d.project),title:d.speech_title});changed=true;}}});if(changed)persist();}).catch(function(e){console.warn('Speech detail sync skipped:',e)});if(claimsChanged&&linkedMeeting)syncMeetingSheet(sh,linkedMeeting).catch(function(e){console.warn('Could not open evaluator slot:',e)});paintSheets()}).catch(function(e){var m=nice(e);if(/no longer exists/i.test(m))loadErr[sh.token]='This link was removed from the database.';else if(/not set up/i.test(m))loadErr[sh.token]=m;paintSheets()})});
  }
  function onSheetClick(ev){
   var b=ev.target.closest('button[data-act]');if(!b)return;var card=b.closest('[data-sheet]');if(!card)return;

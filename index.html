@@ -2590,7 +2590,7 @@ if(new URLSearchParams(window.location.search).get('reimburse')==='1'){loadPubli
  function poll(){
   if(document.hidden||!G('rsSheets'))return;
   var list=((typeof store==='object'&&store&&store.roleSheets)||[]).slice(-8);
-  list.forEach(function(sh){rpc('clubos_roles_admin',{p_admin_token:sh.adminToken,p_action:'get',p_role:null,p_name:null,p_roles:null}).then(function(st){cache[sh.token]=st;delete loadErr[sh.token];applyClaimsToMeeting(sh,st);paintSheets()}).catch(function(e){var m=nice(e);if(/no longer exists/i.test(m))loadErr[sh.token]='This link was removed from the database.';else if(/not set up/i.test(m))loadErr[sh.token]=m;paintSheets()})});
+  list.forEach(function(sh){rpc('clubos_roles_admin',{p_admin_token:sh.adminToken,p_action:'get',p_role:null,p_name:null,p_roles:null}).then(function(st){cache[sh.token]=st;delete loadErr[sh.token];if(applyClaimsToMeeting(sh,st)){var linkedMeeting=plannerMeetingForSheet(sh);if(linkedMeeting)syncMeetingSheet(sh,linkedMeeting).catch(function(e){console.warn('Could not open evaluator slot:',e)})}paintSheets()}).catch(function(e){var m=nice(e);if(/no longer exists/i.test(m))loadErr[sh.token]='This link was removed from the database.';else if(/not set up/i.test(m))loadErr[sh.token]=m;paintSheets()})});
  }
  function onSheetClick(ev){
   var b=ev.target.closest('button[data-act]');if(!b)return;var card=b.closest('[data-sheet]');if(!card)return;
@@ -2691,7 +2691,7 @@ if(new URLSearchParams(window.location.search).get('reimburse')==='1'){loadPubli
  /* Claims made by members through the link are remembered per role in sh.memberClaims. Everything else that is
     filled in the planner was put there by the VPE and is NOT offered on the public link. */
  function applyClaimsToMeeting(sh,st){
-  var m=plannerMeetingForSheet(sh);if(!m||!st||!Array.isArray(st.claims))return;
+  var m=plannerMeetingForSheet(sh);if(!m||!st||!Array.isArray(st.claims))return false;
   var src=sh.memberClaims=sh.memberClaims||{},changed=false,srcChanged=false,live={};
   st.claims.forEach(function(c){
    var key=memberKeyForClaim(c.name);if(!key)return;
@@ -2708,6 +2708,7 @@ if(new URLSearchParams(window.location.search).get('reimburse')==='1'){loadPubli
    delete src[role];srcChanged=true;
   });
   if(changed||srcChanged){try{persist()}catch(e){console.warn('Could not sync role claims to Meeting Planner:',e)}}
+  return changed;
  }
  function readPlannerDraft(){
   return {number:String(G('meetnumber')&&G('meetnumber').value||'').trim(),date:String(G('meetdate')&&G('meetdate').value||'').trim(),theme:String(G('meettheme')&&G('meettheme').value||'').trim(),
@@ -2782,9 +2783,9 @@ if(new URLSearchParams(window.location.search).get('reimburse')==='1'){loadPubli
 </script>
 <style id="clubos-vpe-simplified">
 #plannerPanel .pl-tabs{display:none!important}
-#plannerPanel .pl-pane[data-pl="basics"],#plannerPanel .pl-pane[data-pl="speakers"],#plannerPanel .pl-pane[data-pl="link"]{display:block!important}
+#plannerPanel .pl-pane[data-pl="basics"],#plannerPanel .pl-pane[data-pl="speakers"],#plannerPanel .pl-pane[data-pl="link"]{display:block}
 #plannerPanel .pl-pane[data-pl="topics"],#plannerPanel .pl-pane[data-pl="attendance"]{display:none!important}
-#plannerPanel .pl-pane[data-pl="saved"]{display:none!important}
+#plannerPanel .pl-pane[data-pl="saved"]{display:none}
 #plannerPanel .speaker{border:1px solid #d8dfe6;border-radius:12px;background:#fbfcfd}
 #plannerPanel .speaker input,#plannerPanel .speaker select{min-height:42px}
 #plannerPanel .pl-savebar{position:sticky;bottom:0;background:#fff;z-index:4;padding:12px;border-top:1px solid #d8dfe6}

@@ -1572,7 +1572,7 @@ function posterLoad(i){let m=store.meetings[i];if(!m)return;for(let k of ['numbe
 async function poster(){let c=$('posterCanvas'),g=c.getContext('2d'),b='#174365',r='#772432';c.width=c.height=1248;function rect(x,y,w,h,color){g.fillStyle=color;g.fillRect(x,y,w,h)}function text(t,x,y,size,color,max=1100,align='center'){g.font=`bold ${size}px Arial`;while(g.measureText(t).width>max&&size>12)g.font=`bold ${--size}px Arial`;g.fillStyle=color;g.textAlign=align;g.fillText(t,x,y)}async function img(src,x,y,w,h){if(!src)return;let im=new Image();im.src=src;try{await im.decode();let s=Math.max(w/im.width,h/im.height);g.save();g.beginPath();g.rect(x,y,w,h);g.clip();g.drawImage(im,x+(w-im.width*s)/2,y+(h-im.height*s)/2,im.width*s,im.height*s);g.restore()}catch{}}rect(0,0,1248,1248,'#fafafa');await img(store.club.logo||DEFAULT_LOGO,40,25,165,140);text(store.club.name||'Toastmasters Club',235,80,40,b,720,'left');text('AREA '+clubArea(store.club)+' | DISTRICT '+(store.club.district||'—'),235,120,28,b,720,'left');text(val('prweb'),235,158,25,b,720,'left');rect(980,0,220,145,b);text('Meeting',1090,60,36,'white',200);text('no. '+val('prnumber'),1090,112,38,'white',200);text(val('prtheme'),624,258,54,r,1150);rect(110,272,1028,3,r);text('SPEAK  |  LEARN  |  GROW  |  TOGETHER',624,315,25,b);for(let i=0;i<3;i++){let x=42+i*402,m=roster().find(m=>m.key===val('prrole'+i));rect(x,337,360,292,'#e0e7ec');if(m?.photo)await img(m.photo,x,337,360,292);else text('Photo not available',x+180,490,25,b,330);rect(x,629,360,128,r);let lines=[['Toastmaster','of the Day'],['Table Topics','Master'],['General','Evaluator']][i];lines.forEach((l,j)=>text(l,x+180,680+j*45,36,'white',340));rect(x,757,360,78,b);text(m?.name||'Select member',x+180,807,36,'white',340)}for(let [x,w,t] of [[42,310,val('prtime')],[380,488,val('prlocation')],[896,310,val('prdate')]]){rect(x,875,w,130,r);rect(x+5,880,w-10,120,'white');let words=t.split(' '),lines=[''];for(let word of words){if((lines.at(-1)+' '+word).length>(w>400?32:19)&&lines.at(-1))lines.push(word);else lines[lines.length-1]+=(lines.at(-1)?' ':'')+word}lines.slice(0,4).forEach((l,i)=>text(l,x+w/2,910+i*26,25,b,w-20))}rect(0,1056,1248,192,b);text('Everyone has a voice. Here, it finds a home.',624,1115,34,'white');text('Better Speakers  •  Better Leaders  •  A Stronger Community',624,1165,25,'white');text(val('prweb'),624,1210,28,'white');}
 async function posterDownload(){await poster();let a=document.createElement('a');a.download='Meeting-'+val('prnumber')+'.png';a.href=$('posterCanvas').toDataURL('image/png');a.click()}
 const baseRenderExt=render;render=function(){baseRenderExt();ext();$('vpmView').insertAdjacentHTML('beforeend',`<div class="panel"><h3>Membership ID & photo profiles</h3>${pool()}<div class="grid">${field('Member',pick('profileMember'))}${field('Membership ID (blank = automatic)',inp('memberId'))}${field('Photo','<input id="memberPhoto" type="file" accept="image/*">')}</div><button onclick="profileSave()">Save profile</button></div>${report('profiles')}`);$('profileMember').onchange=profileLoad;
-$('vpeView').innerHTML=`<div class="panel">${pool(true)}<h3>Member pathway progress</h3><div class="grid">${field('Member',pick('eduMember'))}${field('Pathway',inp('eduPath'))}${field('Level','<select id="eduLevel">'+[1,2,3,4,5].map(n=>`<option>${n}</option>`).join('')+'<option value="Path Completion" disabled>Path Completion</option></select>')}${field('Project','<select id="eduProject" ondragover="event.preventDefault()" ondrop="event.preventDefault();eduSelectProject(event.dataTransfer.getData(\'text/plain\'))"></select>')}</div><div class="grid">${field('Current path number','<input id="eduPathNumber" type="number" min="1" step="1" value="1">')}${field('Paths completed','<input id="eduPathsCompleted" type="number" min="0" step="1" value="0">')}</div><button type="button" onclick="eduSaveCounts()">Save pathway counts</button><button type="button" id="eduReopenPath" hidden onclick="eduReopenPath()" style="min-height:44px">Restore Path Completion stage</button><button type="button" id="eduNextPath" hidden onclick="eduStartNextPath()">Start next pathway</button><div id="eduProjectPool" class="actions" style="flex-wrap:wrap"></div><p id="eduStatus" role="status"></p><p class="muted">On phones, tap a project or use the dropdown.</p><p class="muted">Select the current project, or All projects completed when ready to complete the level.</p><button id="eduSaveBtn" onclick="eduSave()">Save progress</button><div class="actions">${field('Completion date',inp('eduCompletionDate','date'))}<button id="eduCompleteBtn" onclick="eduCompleteLevel()">Complete level</button><button id="eduFinishPath" hidden onclick="eduFinishPath()" style="min-height:44px">Complete Reflect on Your Path</button></div></div>${report('education')}<div class="panel"><h3>Meeting planner</h3><div class="grid">${field('Meeting number',inp('meetnumber','number'))}${field('Date',inp('meetdate','date'))}${field('Theme',inp('meettheme'))}${roles.map((r,i)=>field(r,meetingPick('role'+i))).join('')}</div>${attendancePanel()}<h3>Speakers and evaluators</h3><div id="speakers"></div><div class="actions"><button type="button" onclick="speakerAdd()">Add speaker</button></div><h3>Table Topics speakers</h3><p class="muted">Add each participant here so the Secretary can use the same roster for meeting awards voting.</p><div id="tableTopics"></div><div class="actions"><button type="button" onclick="tableTopicAdd()">Add Table Topics speaker</button><button onclick="meetingSave()">Save meeting</button></div>${store.meetings.map((m,i)=>`<p>${esc(m.number+' — '+m.theme)} <button onclick="meetingLoad(${i})">Edit</button> <button onclick="copyMeetingMessage(${i})">Copy meeting details</button></p>`).join('')}</div>${report('meetings')}<div class="panel"><h3>Awards</h3><div class="grid">${pick('awardMember')}<select id="awardType"><option>Triple Crown</option><option>Pathway Breaker</option><option>Pathway Champion</option></select>${inp('awardDate','date')}</div><button onclick="awardSave()">Add award</button></div>${awardPeriodPanel()}${report('awards')}${performancePanel()}`;
+$('vpeView').innerHTML=`<div class="panel">${pool(true)}<h3>Member pathway progress</h3><div class="grid">${field('Member',pick('eduMember'))}${field('Pathway',inp('eduPath'))}${field('Level','<select id="eduLevel">'+[1,2,3,4,5].map(n=>`<option>${n}</option>`).join('')+'<option value="Path Completion" disabled>Path Completion</option></select>')}${field('Project','<select id="eduProject" ondragover="event.preventDefault()" ondrop="event.preventDefault();eduSelectProject(event.dataTransfer.getData(\'text/plain\'))"></select>')}</div><div class="grid">${field('Current path number','<input id="eduPathNumber" type="number" min="1" step="1" value="1">')}${field('Paths completed','<input id="eduPathsCompleted" type="number" min="0" step="1" value="0">')}</div><button type="button" onclick="eduSaveCounts()">Save pathway counts</button><button type="button" id="eduReopenPath" hidden onclick="eduReopenPath()" style="min-height:44px">Restore Path Completion stage</button><button type="button" id="eduNextPath" hidden onclick="eduStartNextPath()">Start next pathway</button><div id="eduProjectPool" class="actions" style="flex-wrap:wrap"></div><p id="eduStatus" role="status"></p><p class="muted">On phones, tap a project or use the dropdown.</p><p class="muted">Select the current project, or All projects completed when ready to complete the level.</p><button id="eduSaveBtn" onclick="eduSave()">Save progress</button><div class="actions">${field('Completion date',inp('eduCompletionDate','date'))}<button id="eduCompleteBtn" onclick="eduCompleteLevel()">Complete level</button><button id="eduFinishPath" hidden onclick="eduFinishPath()" style="min-height:44px">Complete Reflect on Your Path</button></div></div>${report('education')}<div class="panel" id="plannerPanel"><h3>Meeting planner</h3><div class="pl-tabs" role="tablist" aria-label="Meeting planner sections"><button type="button" class="pl-tab on" role="tab" data-pl="basics" onclick="plannerTab('basics')">1 · Meeting &amp; roles <span class="pl-badge" id="plBadgeRoles"></span></button><button type="button" class="pl-tab" role="tab" data-pl="speakers" onclick="plannerTab('speakers')">2 · Speakers <span class="pl-badge" id="plBadgeSpeakers"></span></button><button type="button" class="pl-tab" role="tab" data-pl="topics" onclick="plannerTab('topics')">3 · Table Topics <span class="pl-badge" id="plBadgeTopics"></span></button><button type="button" class="pl-tab" role="tab" data-pl="attendance" onclick="plannerTab('attendance')">4 · Attendance</button><button type="button" class="pl-tab pl-tab-alt" role="tab" data-pl="link" onclick="plannerTab('link')">Member role link</button><button type="button" class="pl-tab pl-tab-alt" role="tab" data-pl="saved" onclick="plannerTab('saved')">Saved meetings</button></div><div class="pl-pane on" data-pl="basics"><h4>Meeting details</h4><div class="grid">${field('Meeting number',inp('meetnumber','number'))}${field('Date',inp('meetdate','date'))}${field('Theme',inp('meettheme'))}</div><h4>Role players</h4><p class="muted">Anyone you leave empty stays open for members on the role link.</p><div class="grid">${roles.map((r,i)=>field(r,meetingPick('role'+i))).join('')}</div></div><div class="pl-pane" data-pl="speakers"><h4>Speakers and evaluators</h4><div id="speakers"></div><div class="actions"><button type="button" onclick="speakerAdd()">Add speaker</button></div></div><div class="pl-pane" data-pl="topics"><h4>Table Topics speakers</h4><p class="muted">Add each participant here so the Secretary can use the same roster for meeting awards voting.</p><div id="tableTopics"></div><div class="actions"><button type="button" onclick="tableTopicAdd()">Add Table Topics speaker</button></div></div><div class="pl-pane" data-pl="attendance">${attendancePanel()}</div><div class="pl-pane" data-pl="link" id="plannerPaneLink"></div><div class="pl-pane" data-pl="saved"><h4>Saved meetings</h4>${store.meetings.length?store.meetings.map((m,i)=>`<div class="pl-saved"><div><b>Meeting ${esc(m.number)}</b> — ${esc(m.theme)}<div class="muted">${esc(m.date||'')}</div></div><div class="pl-saved-actions"><button type="button" onclick="meetingLoad(${i})">Edit</button><button type="button" onclick="copyMeetingMessage(${i})">Copy details</button></div></div>`).join(''):'<p class="muted">No meetings saved yet.</p>'}</div><div class="pl-savebar"><span class="muted">Fill in the sections above, then save. Open roles stay available on the member link.</span><button type="button" onclick="meetingSave()">Save meeting</button></div></div>${report('meetings')}<div class="panel"><h3>Awards</h3><div class="grid">${pick('awardMember')}<select id="awardType"><option>Triple Crown</option><option>Pathway Breaker</option><option>Pathway Champion</option></select>${inp('awardDate','date')}</div><button onclick="awardSave()">Add award</button></div>${awardPeriodPanel()}${report('awards')}${performancePanel()}`;
 $('secretaryView').insertAdjacentHTML('beforeend',`<div class="panel"><h3>XCOM meeting minutes</h3>${inp('minuteDate','date')}<textarea id="minuteNotes" rows="6" placeholder="Discussion, decisions and action items"></textarea><button onclick="minuteSave()">Save minutes</button></div>${report('minutes')}${report('secretMeetings')}`);
 $('vpprView').innerHTML=`<div class="panel"><h3>Meeting poster generator</h3>${pool()}<label>Import VPE meeting (optional)</label><select onchange="posterLoad(this.value)"><option value="">Choose meeting</option>${store.meetings.map((m,i)=>`<option value="${i}">${esc(m.number+' — '+m.theme)}</option>`).join('')}</select><div class="grid">${field('Meeting number',inp('prnumber','number'))}${field('Theme',inp('prtheme'))}${field('Date',inp('prdate','date'))}${field('Time',inp('prtime'))}${field('Location',inp('prlocation'))}${field('Website',inp('prweb'))}${roles.slice(0,3).map((r,i)=>field(r,pick('prrole'+i))).join('')}</div><div class="actions"><button onclick="poster()">Preview poster</button><button onclick="posterDownload()">Download PNG</button></div><canvas id="posterCanvas" style="width:100%;max-width:700px;margin-top:16px"></canvas></div>`;};render();
 const arRoles={president:'President',vpe:'Vice President Education',vpm:'Vice President Membership',vppr:'Vice President Public Relations',secretary:'Secretary',treasurer:'Treasurer',saa:'Sergeant at Arms'};
@@ -1669,7 +1669,7 @@ function deleteInventoryItem(id){
 }
 function stockPanel(){
  const inventoryTable='<div class="scroll"><table class="inventory-table"><thead><tr>'+stockHeads.inventory.map(x=>'<th>'+esc(x)+'</th>').join('')+'<th>Actions</th></tr></thead><tbody>'+store.inventory.map(x=>'<tr><td>'+esc(x.name)+'</td><td>'+esc(x.category||'')+'</td><td>'+esc(x.unit)+'</td><td>'+esc(stockBalance(x.id))+'</td><td>'+esc(money(stockValue(x.id)))+'</td><td><button type="button" data-inventory-id="'+esc(String(x.id))+'" onclick="editInventoryItem(this.dataset.inventoryId)">Edit / Adjust stock</button> <button type="button" data-inventory-id="'+esc(String(x.id))+'" onclick="deleteInventoryItem(this.dataset.inventoryId)">Delete</button></td></tr>').join('')+'</tbody></table></div>';
- return `<div class="panel"><h3>Club inventory</h3><div class="grid">${field('Item',inp('stockName'))}${field('Unit (pieces, packets, etc.)',inp('stockUnit'))}${field('Opening quantity',inp('stockOpeningQty','number'))}${field('Value per unit (₹)',inp('stockOpeningUnitValue','number'))}${field('Category','<select id="stockCategory"><option>Daily-use asset</option><option>Snacks</option><option>Consumables</option><option>Other</option></select>')}</div><p class="muted">Opening quantity may be zero. Asset value is the quantity multiplied by value per unit. Use Edit / Adjust stock to increase or reduce the current quantity; each change is recorded in the movement log and updates the Treasurer’s balance sheet.</p><button onclick="stockAdd()">Add item</button>${inventoryTable}<button onclick="stockPDF('inventory')">Download inventory PDF</button></div><div class="panel"><h3>Stock movement / snacks log</h3><div class="grid">${field('Item',`<select id="stockItem"><option value="">Select item</option>${store.inventory.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select>`)}${field('Movement','<select id="stockType"><option>Opening stock</option><option>Purchase</option><option>Use</option><option>Return</option></select>')}${field('Quantity',inp('stockQty','number'))}${field('Value per unit (₹)',inp('stockUnitAmount','number'))}${field('Date',inp('stockDate','date'))}${field('Meeting / notes',inp('stockNote'))}</div><p class="muted">Total movement value is calculated automatically: quantity × value per unit.</p><button onclick="stockMove()">Log movement</button>${arTable(stockHeads.stockLog,stockRows('stockLog'))}<button onclick="stockPDF('stockLog')">Download movement PDF</button></div><div class="panel"><h3>Purchase requests</h3><div class="grid">${field('Item',inp('reqItem'))}${field('Quantity',inp('reqQty','number'))}${field('Date',inp('reqDate','date'))}${field('Reason / unit',inp('reqNote'))}</div><button onclick="requestAdd()">Request purchase</button>${arTable(stockHeads.purchaseRequests,stockRows('purchaseRequests'))}${store.purchaseRequests.map((x,i)=>`<p>${esc(x.item)} <select onchange="requestStatus(${i},this.value)">${['Requested','Approved','Purchased','Cancelled'].map(st=>`<option ${st===x.status?'selected':''}>${st}</option>`).join('')}</select></p>`).join('')}<p class="muted">After purchase, log the quantity in stock movements separately.</p><button onclick="stockPDF('purchaseRequests')">Download requests PDF</button></div>`;
+ return `<div class="panel"><h3>Club inventory</h3><div class="grid">${field('Item',inp('stockName'))}${field('Unit (pieces, packets, etc.)',inp('stockUnit'))}${field('Opening quantity',inp('stockOpeningQty','number'))}${field('Value per unit (₹)',inp('stockOpeningUnitValue','number'))}${field('Category','<select id="stockCategory"><option>Daily-use asset</option><option>Snacks</option><option>Consumables</option><option>Other</option></select>')}</div><p class="muted">Opening quantity may be zero. Asset value is the quantity multiplied by value per unit. Use Edit / Adjust stock to increase or reduce the current quantity; each change is recorded in the movement log and updates the Treasurer’s balance sheet.</p><button onclick="stockAdd()">Add item</button>${inventoryTable}<button onclick="stockPDF('inventory')">Download inventory PDF</button></div><div class="panel"><h3>Stock movement / snacks log</h3><div class="grid">${field('Item',`<select id="stockItem"><option value="">Select item</option>${store.inventory.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select>`)}${field('Movement','<select id="stockType"><option>Opening stock</option><option>Purchase</option><option>Use</option><option>Return</option></select>')}${field('Quantity',inp('stockQty','number'))}${field('Value per unit (₹)',inp('stockUnitAmount','number'))}${field('Date',inp('stockDate','date'))}${field('Meeting / notes',inp('stockNote'))}</div><p class="muted">Total movement value is calculated automatically: quantity × value per unit.</p><button onclick="stockMove()">Log movement</button>${arTable(stockHeads.stockLog,stockRows('stockLog'))}<button onclick="stockPDF('stockLog')">Download movement PDF</button></div><div class="panel"><h3>Purchase requests</h3><div class="grid">${field('Item',inp('reqItem'))}${field('Quantity',inp('reqQty','number'))}${field('Date',inp('reqDate','date'))}${field('Reason / unit',inp('reqNote'))}</div><button onclick="requestAdd()">Request purchase</button>${arTable(stockHeads.purchaseRequests,stockRows('purchaseRequests'))}${store.purchaseRequests.map((x,i)=>`<p>${esc(x.item)} <select onchange="requestStatus(${i},this.value)">${['Requested','Approved','Rejected','Purchased','Cancelled'].map(st=>`<option ${st===x.status?'selected':''}>${st}</option>`).join('')}</select></p>`).join('')}<p class="muted">After purchase, log the quantity in stock movements separately.</p><button onclick="stockPDF('purchaseRequests')">Download requests PDF</button></div>`;
 }
 function winnerSave(){if(!['secretary','president'].includes(cloudRole))return alert('Not authorized');const idx=val('winMeeting'),m=idx===''?null:store.meetings[+idx];if(!m)return alert('Select meeting');const selections=winnerCategories().map((category,i)=>({category,member:val('winMember'+i)})).filter(x=>x.member);if(!selections.length)return alert('Select at least one winner');if(selections.some(x=>!winnerCandidates(m,x.category).includes(x.member)))return alert('Select eligible winners only');for(const x of selections){const old=store.meetingWinners.find(w=>String(w.meeting)===String(m.number)&&w.date===m.date&&w.category===x.category);if(old)old.member=x.member;else store.meetingWinners.push({meeting:m.number,date:m.date,...x});}commit();if($('winMeeting')){$('winMeeting').value=idx;winnerRefresh();}}
 function winnerPanel(){return `<div class="panel"><h3>Meeting winners register</h3>${field('Meeting',`<select id="winMeeting" onchange="winnerRefresh()"><option value="">Select meeting</option>${store.meetings.map((m,i)=>`<option value="${i}">${esc(m.number+' '+m.date)}</option>`).join('')}</select>`)}<div id="secretaryMeetingRoster"></div><div class="grid">${winnerCategories().map((cat,i)=>field(cat,'<select disabled id="winMember'+i+'"><option value="">Select meeting first</option></select>')).join('')}</div><button onclick="winnerSave()">Save winners</button> <button onclick="copyMeetingMessage(val('winMeeting'),true)">Copy meeting report</button><div id="secretaryWinnerRows">${arTable(winnerColumns(),winnerRows())}</div><button onclick="clubosReportPDF('Meeting winners',winnerColumns(),winnerRows(),['secretary','president'],'winners.pdf')">Download winners PDF</button></div>`}
@@ -2270,6 +2270,141 @@ show=function(viewId){
 };
 if(new URLSearchParams(window.location.search).get('vote')){loadPublicMeetingVoting(new URLSearchParams(window.location.search).get('vote'));}
 if(new URLSearchParams(window.location.search).get('reimburse')==='1'){loadPublicReimbursementPortal().then(()=>{const cert=new URLSearchParams(window.location.search).get('certificate');if(cert)loadPublicReimbursementCertificate(cert);});}
+</script><style id="clubos-purchase-css">
+#purchaseAlerts{position:sticky;top:0;z-index:60;display:flex;flex-direction:column;gap:8px;padding:0}
+#purchaseAlerts:empty{display:none}
+#purchaseAlerts .pa-card{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:8px 0 0;padding:12px 14px;border-radius:10px;border:1px solid;box-shadow:0 6px 18px #0000002b;animation:paDrop .35s ease-out;font-size:14px;line-height:1.4}
+#purchaseAlerts .pa-pending{background:#fff4d6;border-color:#e0b43c;color:#5c4300}
+#purchaseAlerts .pa-approved{background:#e6f5ea;border-color:#6dbb82;color:#17612a}
+#purchaseAlerts .pa-rejected{background:#f8e3e6;border-color:#d08b95;color:#772432}
+#purchaseAlerts .pa-actions{display:flex;gap:6px;flex-wrap:wrap}
+#purchaseAlerts .pa-actions button{padding:8px 12px;font-size:13px;min-height:38px}
+#purchaseAlerts .pa-reject,#purchaseAlerts .pa-dismiss{background:#fff!important;color:#772432!important;border:1px solid #772432!important}
+@keyframes paDrop{from{transform:translateY(-14px);opacity:0}to{transform:none;opacity:1}}
+</style><script id="clubos-purchase-flow">
+/* SAA purchase requests: Treasurer/President approve from a pop-out at the top of their dashboard,
+   the SAA gets a pop-out when it is approved and marks it purchased. Also refreshes club records
+   every few seconds so the pop-out appears without reloading the page. */
+(function(){
+ var E=function(v){return esc(v)};
+ function role(){try{return String(cloudRole||'').trim().toLowerCase()}catch(e){return ''}}
+ function label(r){return r==='president'?'President':r==='treasurer'?'Treasurer':r==='saa'?'SAA':r}
+ function host(){
+  var h=document.getElementById('purchaseAlerts');
+  if(!h){var m=document.querySelector('main');if(!m)return null;h=document.createElement('div');h.id='purchaseAlerts';h.setAttribute('role','status');h.setAttribute('aria-live','polite');m.insertBefore(h,m.firstChild);
+   h.addEventListener('click',function(ev){var b=ev.target.closest('button[data-pa]');if(b)act(b.dataset.pa,Number(b.dataset.i),b.dataset.key)})}
+  return h;
+ }
+ function what(x){return '<b>'+E(x.item)+'</b> × '+E(x.qty)+(x.note?' <span style="opacity:.8">('+E(x.note)+')</span>':'')+(x.date?' · needed '+E(x.date):'')}
+ function html(){
+  var r=role(),reqs=(typeof store==='object'&&store&&store.purchaseRequests)||[],out=[];
+  if(r==='treasurer'||r==='president'){
+   reqs.forEach(function(x,i){if(x.status==='Requested')out.push('<div class="pa-card pa-pending"><div>🛒 <b>Purchase request from the SAA</b> — '+what(x)+'</div><div class="pa-actions"><button type="button" data-pa="approve" data-i="'+i+'" data-key="'+E(x.item)+'">Approve</button><button type="button" class="pa-reject" data-pa="reject" data-i="'+i+'" data-key="'+E(x.item)+'">Reject</button></div></div>')});
+  }
+  if(r==='saa'){
+   reqs.forEach(function(x,i){
+    if(x.status==='Approved')out.push('<div class="pa-card pa-approved"><div>✅ <b>Your purchase request has been approved</b>'+(x.decidedBy?' by the '+E(label(x.decidedBy)):'')+' — '+what(x)+'<div style="font-size:12px;margin-top:2px">Once you have bought it, mark it as purchased.</div></div><div class="pa-actions"><button type="button" data-pa="bought" data-i="'+i+'" data-key="'+E(x.item)+'">Mark as purchased</button></div></div>');
+    else if(x.status==='Rejected'&&!x.saaSeen)out.push('<div class="pa-card pa-rejected"><div>❌ <b>Your purchase request was not approved</b> — '+what(x)+(x.decisionNote?'<div style="font-size:12px;margin-top:2px">Reason: '+E(x.decisionNote)+'</div>':'')+'</div><div class="pa-actions"><button type="button" class="pa-dismiss" data-pa="dismiss" data-i="'+i+'" data-key="'+E(x.item)+'">Dismiss</button></div></div>');
+   });
+  }
+  return out.join('');
+ }
+ window.refreshPurchaseAlerts=function(){
+  try{var h=host();if(!h)return;var on=!!(typeof cloudId!=='undefined'&&cloudId);var n=on?html():'';if(h.dataset.sig!==n){h.innerHTML=n;h.dataset.sig=n}}catch(e){console.warn('Purchase alerts:',e)}
+ };
+ function act(kind,i,key){
+  var x=(store.purchaseRequests||[])[i],r=role(),today=new Date().toISOString().slice(0,10);
+  if(!x||x.item!==key)return;
+  if(kind==='approve'||kind==='reject'){
+   if(!(r==='treasurer'||r==='president')||x.status!=='Requested')return;
+   if(kind==='reject'){var why=prompt('Reason for rejecting (optional, the SAA will see it):','');if(why===null)return;x.decisionNote=String(why).trim()}
+   x.status=kind==='approve'?'Approved':'Rejected';x.decidedBy=r;x.decidedAt=today;
+  }else if(kind==='bought'){
+   if(!(r==='saa'||r==='president')||x.status!=='Approved')return;
+   x.status='Purchased';x.purchasedAt=today;x.purchasedBy=r;
+  }else if(kind==='dismiss'){x.saaSeen=true}
+  else return;
+  commit();
+ }
+ /* The SAA cannot approve their own request through the status dropdown. */
+ var baseStatus=requestStatus;
+ requestStatus=function(i,status){
+  var r=role(),x=(store.purchaseRequests||[])[i];if(!x)return;
+  if(r==='saa'){
+   var ok=status===x.status||(status==='Cancelled'&&(x.status==='Requested'||x.status==='Approved'))||(status==='Purchased'&&x.status==='Approved');
+   if(!ok){alert('Only the Treasurer or President can approve or reject purchase requests. Once a request is approved you can mark it as purchased.');return render()}
+  }
+  var today=new Date().toISOString().slice(0,10);
+  if(status==='Approved'||status==='Rejected'){x.decidedBy=r;x.decidedAt=today}
+  if(status==='Purchased'){x.purchasedAt=today;x.purchasedBy=r}
+  return baseStatus(i,status);
+ };
+ var baseRender=render;render=function(){var out=baseRender.apply(this,arguments);window.refreshPurchaseAlerts();return out};
+
+ /* Pick up changes saved from other devices (e.g. the SAA's new request) without a manual reload. */
+ var busy=false;
+ function typing(){var a=document.activeElement;return !!a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)}
+ function plannerDraft(){
+  var g=function(id){var e=document.getElementById(id);return e&&e.value};
+  return !!(g('meetnumber')||g('meettheme')||document.querySelector('#speakers .speaker,#tableTopics .table-topic'));
+ }
+ async function pull(){
+  if(busy||document.hidden||typeof cloudId==='undefined'||!cloudId||cloudFailed)return;
+  var st=document.getElementById('cloudStatus');if(st&&/Saving|NOT SAVED/.test(st.textContent))return;
+  busy=true;
+  try{
+   await cloudQueue;var rev0=cloudRev;
+   var d=await rpc('clubos_read',{p_club:cloudId});
+   if(!d||d.revision===undefined||Number(d.revision)<=Number(rev0)||cloudRev!==rev0)return;
+   if(st&&/Saving/.test(st.textContent))return;
+   if(typing())return; /* try again on the next tick instead of disturbing someone mid-typing */
+   store=ensureShape(d.data);cloudRev=d.revision;
+   if(plannerDraft()){window.refreshPurchaseAlerts()}  /* keep an unsaved Meeting Planner draft intact */
+   else{try{loadClub()}catch(e){}render()}
+  }catch(e){console.warn('Background refresh skipped:',e&&e.message||e)}
+  finally{busy=false}
+ }
+ setInterval(pull,12000);
+ document.addEventListener('visibilitychange',function(){if(!document.hidden)pull()});
+ setTimeout(window.refreshPurchaseAlerts,0);
+})();
+</script><style id="clubos-planner-ui-css">
+#plannerPanel .pl-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 14px;padding-bottom:10px;border-bottom:1px solid #d8dfe6}
+#plannerPanel .pl-tab{background:#fff;color:#004165;border:1px solid #b9c6d1;border-radius:99px;padding:8px 13px;font-size:13px;min-height:40px}
+#plannerPanel .pl-tab.on{background:#004165;color:#fff;border-color:#004165}
+#plannerPanel .pl-tab-alt{border-style:dashed}
+#plannerPanel .pl-badge{display:inline-block;min-width:18px;margin-left:4px;padding:0 6px;border-radius:99px;background:#e8eef3;color:#004165;font-size:11px;font-weight:bold}
+#plannerPanel .pl-tab.on .pl-badge{background:#ffffff30;color:#fff}
+#plannerPanel .pl-badge:empty{display:none}
+#plannerPanel .pl-pane{display:none}#plannerPanel .pl-pane.on{display:block}
+#plannerPanel .pl-pane h4{margin:14px 0 8px;color:#004165;font-size:15px}#plannerPanel .pl-pane>h4:first-child{margin-top:4px}
+#plannerPanel .pl-saved{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;border:1px solid #e0e4e9;border-radius:10px;margin:8px 0;background:#fff}
+#plannerPanel .pl-saved-actions{display:flex;gap:6px;flex-wrap:wrap}
+#plannerPanel .pl-savebar{position:sticky;bottom:0;z-index:5;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:16px;padding:10px 12px;background:#fff;border-top:2px solid #004165;box-shadow:0 -4px 10px #0000000d}
+@media(max-width:560px){#plannerPanel .pl-tab{flex:1 1 45%;text-align:center}}
+</style><script id="clubos-planner-ui">
+(function(){
+ window.plannerCurrentTab=window.plannerCurrentTab||'basics';
+ window.plannerTab=function(name){
+  window.plannerCurrentTab=name;
+  document.querySelectorAll('#plannerPanel .pl-tab').forEach(function(b){var on=b.dataset.pl===name;b.classList.toggle('on',on);b.setAttribute('aria-selected',on?'true':'false')});
+  document.querySelectorAll('#plannerPanel .pl-pane').forEach(function(p){p.classList.toggle('on',p.dataset.pl===name)});
+ };
+ function setBadge(id,t){var el=document.getElementById(id);if(el)el.textContent=t}
+ function counts(){
+  try{
+   var sel=document.querySelectorAll('#plannerPanel .pl-pane[data-pl="basics"] select[id^="role"]'),f=0;
+   sel.forEach(function(s){var man=document.getElementById(s.id+'Manual');if(s.value==='__manual__'?(man&&man.value.trim()):s.value)f++});
+   if(sel.length)setBadge('plBadgeRoles',f+'/'+sel.length);
+   var sp=document.querySelectorAll('#speakers .speaker').length,tt=document.querySelectorAll('#tableTopics .table-topic').length;
+   setBadge('plBadgeSpeakers',sp?String(sp):'');setBadge('plBadgeTopics',tt?String(tt):'');
+  }catch(e){}
+ }
+ ['change','input','click','drop'].forEach(function(t){document.addEventListener(t,function(e){if(e.target&&e.target.closest&&e.target.closest('#plannerPanel'))setTimeout(counts,60)},true)});
+ var baseRender=render;render=function(){var r=baseRender.apply(this,arguments);window.plannerTab(window.plannerCurrentTab);counts();return r};
+ var baseLoad=meetingLoad;meetingLoad=function(){var r=baseLoad.apply(this,arguments);window.plannerTab('basics');setTimeout(counts,60);return r};
+ setTimeout(function(){window.plannerTab(window.plannerCurrentTab);counts()},0);
+})();
 </script><script id="clubos-role-signup">
 /* Meeting role sign-up: the VPE shares one link, members pick a role, every role can be held by one person only,
    and everyone sees changes within a few seconds. Needs clubos-role-signup.sql to be run once in Supabase. */
@@ -2313,12 +2448,12 @@ if(new URLSearchParams(window.location.search).get('reimburse')==='1'){loadPubli
   function msg(t,cls){var m=G('rsMsg');m.textContent=t||'';m.className='rs-msg'+(cls?' '+cls:'')}
   function myName(){var v=G('rsName').value;if(v==='__other__')return G('rsOther').value.trim();return v}
   function buildName(){
-   if(nameBuilt)return;nameBuilt=true;var sel=G('rsName'),saved=ls('clubos-roles-name')||'',members=state.members||[];
+   if(nameBuilt)return;nameBuilt=true;var sel=G('rsName'),saved=ls('clubos-roles-name')||'',members=(state.members||[]).filter(function(n){return String(n).charAt(0)!=='\u2063'});
    sel.innerHTML='<option value="">Choose your name</option>'+members.map(function(n){return '<option value="'+E(n)+'">'+E(n)+'</option>'}).join('')+'<option value="__other__">My name is not listed</option>';
    if(saved){if(members.indexOf(saved)>=0)sel.value=saved;else{sel.value='__other__';G('rsOther').value=saved}}
    if(!members.length){sel.value='__other__'}
    function sync(){G('rsOther').style.display=sel.value==='__other__'?'block':'none';ls('clubos-roles-name',myName())}
-   sel.onchange=sync;G('rsOther').oninput=sync;sync();G('rsNameBox').style.display='block';
+   sel.onchange=function(){sync();draw()};G('rsOther').oninput=function(){sync();draw()};sync();G('rsNameBox').style.display='block';
   }
   function draw(){
    if(!state)return;
@@ -2332,7 +2467,9 @@ if(new URLSearchParams(window.location.search).get('reimburse')==='1'){loadPubli
     return '<div class="rs-role taken"><div><b>'+E(r)+'</b><div class="rs-who">Taken by '+E(c.name)+'</div></div></div>';
    }).join('');
    G('rsRoles').innerHTML=(open?'':'<div class="rs-box" style="color:#772432"><b>Sign-up is closed.</b> Please contact the VPE to change a role.</div>')+((state.roles||[]).length?'<div class="muted" style="margin:6px 0">'+left+' of '+(state.roles||[]).length+' roles still available</div>'+html:'<div class="rs-box"><b>All roles for this meeting have already been assigned.</b> Please contact the VPE if you would like to help.</div>');
-   G('rsMine').textContent=mine.length?'Your role'+(mine.length>1?'s':'')+': '+mine.join(', '):'';
+   var nameNow=String(myName()||'').trim().toLowerCase(),assigned=[];
+   if(nameNow)(state.members||[]).forEach(function(x){x=String(x);if(x.charAt(0)!=='\u2063')return;var p=x.split('\u2063');if(p.length>=3&&String(p[2]).trim().toLowerCase()===nameNow)assigned.push(p[1])});
+   G('rsMine').innerHTML=(assigned.length?'<div class="rs-box" style="background:#e6f5ea;border-color:#8cc99b;color:#17612a;margin:10px 0"><b>✔ Already assigned to you by the VPE:</b> '+assigned.map(E).join(', ')+'</div>':'')+(mine.length?'<div>Your role'+(mine.length>1?'s':'')+' picked here: '+mine.map(E).join(', ')+'</div>':'');
    var live=G('rsLive');live.className='rs-live';live.textContent='● Live · updated '+new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
   }
   function refresh(){return rpc('clubos_roles_public',{p_token:token,p_claim_key:key}).then(function(d){state=d;draw()}).catch(function(e){var l=G('rsLive');l.className='rs-live off';l.textContent='● '+(state?'Connection problem, retrying…':nice(e));if(!state)msg(nice(e),'err')})}
@@ -2420,7 +2557,7 @@ if(new URLSearchParams(window.location.search).get('reimburse')==='1'){loadPubli
    return Array.from(p.querySelectorAll('h3')).some(function(h){return h.textContent.trim().toLowerCase()==='meeting planner'});
   });
   if(!planner)return;
-  planner.insertAdjacentHTML('beforeend',panelHTML());
+  (G('plannerPaneLink')||planner).insertAdjacentHTML('beforeend',panelHTML());
   G('rsSheets').addEventListener('click',onSheetClick);
   paintSheets();poll();
  }
@@ -2526,6 +2663,7 @@ if(new URLSearchParams(window.location.search).get('reimburse')==='1'){loadPubli
   /* Roles the VPE already filled in the Meeting Planner are removed from the public link; only open roles
      (and roles taken by members through the link) stay on it. */
   var desired=plannerRoleNames(m).filter(function(r){var v=slotGet(m,r);return !(v&&src[r]!==v)});
+  plannerRoleNames(m).forEach(function(r){var v=slotGet(m,r);if(v&&src[r]!==v)members.push('\u2063'+r+'\u2063'+nm(v))});
   var title='Meeting '+m.number+' · '+m.theme;
   return rpc('clubos_roles_sync_meeting',{p_admin_token:sh.adminToken,p_title:title,p_date:m.date,p_roles:desired,p_members:members,p_assignments:[]}).then(function(st){
    cache[sh.token]=st;delete loadErr[sh.token];

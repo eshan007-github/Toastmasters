@@ -1525,8 +1525,8 @@ async function copyMeetingMessage(index,secretary=false){
  if(secretary){lines.push('*Meeting Winners*');for(const cat of ['Best Speaker','Best Role Player','Best TAGL','Best Evaluator']){const w=(store.meetingWinners||[]).find(w=>String(w.meeting)===String(m.number)&&w.date===m.date&&w.category===cat);lines.push(cat+': '+(w?nm(w.member):'Not recorded'));}}
  const message=lines.join('\n');try{await navigator.clipboard.writeText(message);alert('Meeting message copied.');}catch(e){const t=document.createElement('textarea');t.value=message;t.style.cssText='position:fixed;left:0;top:0;opacity:0';document.body.appendChild(t);t.select();let ok=false;try{ok=document.execCommand('copy')}catch{}t.remove();if(ok)alert('Meeting message copied.');else prompt('Copy meeting message manually:',message);}
 }
-function meetingColumns(){return ['Meeting','Date','Theme','TMOD','TTM','GE','Timer','Ah-Counter','Grammarian','Listener','Speaker','Speech title','Evaluator'];}
-function meetingRow(m){const s=m.speakers||[],group=f=>s.map((x,i)=>(i+1)+'. '+f(x)).join('\n');return [m.number,m.date,m.theme,...roles.map((r,i)=>nm((m.roles||[])[i])),group(x=>nm(x.member)),group(x=>x.title||'Not specified'),group(x=>nm(x.evaluator))];}
+function meetingColumns(){return ['Meeting','Date','Theme','TMOD','TTM','GE','Timer','Ah-Counter','Grammarian','Listener','Speaker','Pathway','Level','Project','Speech title','Evaluator'];}
+function meetingRow(m){const s=m.speakers||[],group=f=>s.map((x,i)=>(i+1)+'. '+f(x)).join('\n');return [m.number,m.date,m.theme||'',...roles.map((r,i)=>nm((m.roles||[])[i])),group(x=>nm(x.member)),group(x=>x.path||''),group(x=>x.level||''),group(x=>x.project||''),group(x=>x.title||'Not specified'),group(x=>nm(x.evaluator))];}
 function winnerCategories(){return ['Best Speaker','Best Role Player','Best TAGL Role Player','Best Evaluator','Best Table Topics Speaker'];}
 function winnerColumns(){return ['Meeting','Date',...winnerCategories()];}
 function winnerRows(){const groups=new Map();for(const w of store.meetingWinners||[]){const key=JSON.stringify([String(w.meeting),w.date]);if(!groups.has(key))groups.set(key,{meeting:w.meeting,date:w.date,awards:{}});const g=groups.get(key);g.awards[w.category==='Best TAGL'?'Best TAGL Role Player':w.category]=nm(w.member);}return [...groups.values()].map(g=>[g.meeting,g.date,...winnerCategories().map(cat=>g.awards[cat]||'')]);}
@@ -2601,7 +2601,7 @@ if(new URLSearchParams(window.location.search).get('reimburse')==='1'){loadPubli
  function poll(){
   if(document.hidden||!G('rsSheets'))return;
   var list=((typeof store==='object'&&store&&store.roleSheets)||[]).slice(-8);
-  list.forEach(function(sh){rpc('clubos_roles_admin',{p_admin_token:sh.adminToken,p_action:'get',p_role:null,p_name:null,p_roles:null}).then(function(st){cache[sh.token]=st;delete loadErr[sh.token];var claimsChanged=applyClaimsToMeeting(sh,st),linkedMeeting=plannerMeetingForSheet(sh);rpc('clubos_roles_speech_details_admin',{p_admin_token:sh.adminToken}).then(function(details){var changed=false;(details||[]).forEach(function(d){var mt=plannerMeetingForSheet(sh),n=Number(String(d.role).match(/^Speaker (\\d+)$/)?.[1])-1,sp=mt&&(mt.speakers||[])[n];if(sp&&sp.member&&nm(sp.member)===d.member_name){if(sp.path!==d.pathway||String(sp.level)!==String(d.level)||String(sp.project)!==String(d.project)||sp.title!==d.speech_title){Object.assign(sp,{path:d.pathway,level:String(d.level),project:String(d.project),title:d.speech_title});changed=true;}}});if(changed)persist();}).catch(function(e){console.warn('Speech detail sync skipped:',e)});if(claimsChanged&&linkedMeeting)syncMeetingSheet(sh,linkedMeeting).catch(function(e){console.warn('Could not open evaluator slot:',e)});paintSheets()}).catch(function(e){var m=nice(e);if(/no longer exists/i.test(m))loadErr[sh.token]='This link was removed from the database.';else if(/not set up/i.test(m))loadErr[sh.token]=m;paintSheets()})});
+  list.forEach(function(sh){rpc('clubos_roles_admin',{p_admin_token:sh.adminToken,p_action:'get',p_role:null,p_name:null,p_roles:null}).then(function(st){cache[sh.token]=st;delete loadErr[sh.token];var claimsChanged=applyClaimsToMeeting(sh,st),linkedMeeting=plannerMeetingForSheet(sh);rpc('clubos_roles_speech_details_admin',{p_admin_token:sh.adminToken}).then(function(details){var changed=false;(details||[]).forEach(function(d){var mt=plannerMeetingForSheet(sh),n=Number(String(d.role).match(/^Speaker (\d+)$/)?.[1])-1,sp=mt&&(mt.speakers||[])[n];if(sp&&sp.member&&nm(sp.member)===d.member_name){if(sp.path!==d.pathway||String(sp.level)!==String(d.level)||String(sp.project)!==String(d.project)||sp.title!==d.speech_title){Object.assign(sp,{path:d.pathway,level:String(d.level),project:String(d.project),title:d.speech_title});changed=true;}}});if(changed)persist();}).catch(function(e){console.warn('Speech detail sync skipped:',e)});if(claimsChanged&&linkedMeeting)syncMeetingSheet(sh,linkedMeeting).catch(function(e){console.warn('Could not open evaluator slot:',e)});paintSheets()}).catch(function(e){var m=nice(e);if(/no longer exists/i.test(m))loadErr[sh.token]='This link was removed from the database.';else if(/not set up/i.test(m))loadErr[sh.token]=m;paintSheets()})});
  }
  function onSheetClick(ev){
   var b=ev.target.closest('button[data-act]');if(!b)return;var card=b.closest('[data-sheet]');if(!card)return;
@@ -2736,7 +2736,7 @@ if(new URLSearchParams(window.location.search).get('reimburse')==='1'){loadPubli
      (and roles taken by members through the link) stay on it. */
   var desired=plannerRoleNames(m).filter(function(r){var v=slotGet(m,r);return !(v&&src[r]!==v)});
   plannerRoleNames(m).forEach(function(r){var v=slotGet(m,r);if(v&&src[r]!==v)members.push('\u2063'+r+'\u2063'+nm(v))});
-  var title='Meeting '+m.number+' · '+m.theme;
+  var title='Meeting '+m.number+(m.theme?' · '+m.theme:'');
   return rpc('clubos_roles_sync_meeting',{p_admin_token:sh.adminToken,p_title:title,p_date:m.date,p_roles:desired,p_members:members,p_assignments:[]}).then(function(st){
    cache[sh.token]=st;delete loadErr[sh.token];
    var dirty=sh.title!==title||sh.date!==m.date||sh.meetingNumber!==String(m.number);
@@ -2749,10 +2749,10 @@ if(new URLSearchParams(window.location.search).get('reimburse')==='1'){loadPubli
  }
  if(window.roleSignup)window.roleSignup.create=function(){
   if(!canManage())return alert('Only the VPE can generate the meeting role link.');
-  var m=readPlannerForSync();if(!m.number||!m.date||!m.theme)return alert('Complete the meeting number, date and theme in the Meeting Planner first.');
+  var m=readPlannerForSync();if(!m.number||!m.date)return alert('Meeting number and date are compulsory.');
   var sh=findSheetForMeeting(m),msg=G('rsPanelMsg');if(!msg)return;
   if(sh){msg.className='rs-msg';msg.textContent='Syncing the existing meeting link…';return syncMeetingSheet(sh,m).catch(function(e){msg.className='rs-msg err';msg.textContent=nice(e)})}
-  var title='Meeting '+m.number+' · '+m.theme,roleNames=plannerRoleNames(m),members=[];
+  var title='Meeting '+m.number+(m.theme?' · '+m.theme:''),roleNames=plannerRoleNames(m),members=[];
   try{members=Array.from(new Set(currentValidVPMMembers().map(function(x){return String(x.name||'').trim()}).filter(Boolean))).sort(function(a,b){return a.localeCompare(b)})}catch(e){}
   msg.className='rs-msg';msg.textContent='Creating link from the Meeting Planner…';
   rpc('clubos_roles_create',{p_club:cloudId,p_title:title,p_date:m.date,p_roles:roleNames,p_members:members}).then(function(r){

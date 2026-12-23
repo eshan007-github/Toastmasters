@@ -1753,6 +1753,7 @@ async function handoverPDF(role){
   const opening=financialPeriods().find(p=>p.start&&day(p.start)===start&&p.opening&&((p.end&&day(p.end)===end)||(!p.end&&end===today)));const matching=!!opening;const closing=opening?.closing||financialSnapshot();let includeLegacy=false;if(!matching&&undated.length)includeLegacy=confirm(undated.length+' older ledger entries have no transaction date. Include ALL of them in this term? Select Cancel to exclude them, or edit their dates in the ledger and regenerate.');const legacy=t=>includeLegacy?undated.filter(r=>r.type===t).reduce((s,r)=>s+(+r.amount||0),0):0;
   const termIncome=matching?closing.income-opening.opening.income:total('income')+legacy('income'),termExpense=matching?closing.expense-opening.opening.expense:total('expense')+legacy('expense');
   add('Term closing summary',['Metric','Value'],[['Invoices generated',store.invoices.filter(i=>within(i.created)).length],['Receipts generated',store.payments.filter(p=>within(p.date)).length],['Reimbursements completed',(store.reimbursements||[]).filter(r=>String(r.status).toLowerCase()==='reimbursed'&&within(r.reimbursedDate)).length],['Total income in term',cash(termIncome)],['Total expenses in term',cash(termExpense)],['Accounting basis',matching?'Financial period opening and closing snapshots':includeLegacy?'Dated entries plus all '+undated.length+' undated entries assigned to term by officer':undated.length?'Dated entries only; '+undated.length+' legacy undated entries excluded from term totals':'Dated entries only']]);
+  sections.push(...bankBookSections((store.bankBook||[]).filter(r=>within(r.date)),'term'));
  }else if(role==='vpm'){
   const active=currentValidVPMMembers(),keys=new Set(active.map(i=>String(i.memberId||i.name).trim().toLowerCase())),latest=new Map();
   for(const i of receiptLinkedMembers()){const k=String(i.memberId||i.name).trim().toLowerCase();if(!latest.has(k)||String(i.validUntil)>String(latest.get(k).validUntil))latest.set(k,i);}
@@ -1770,6 +1771,7 @@ async function handoverPDF(role){
  const officers=role==='president'?Object.keys(arRoles):[role];
  const overlaps=m=>/^\d{4}-\d{2}$/.test(m)&&m>=start.slice(0,7)&&m<=end.slice(0,7);
  for(const officer of officers){
+ const first=sections.length;
  const records=(store.accountability||[]).filter(a=>a.role===officer&&overlaps(a.month)).sort((a,b)=>a.month.localeCompare(b.month));
  add(arRoles[officer]+' - monthly accountability (overlapping months)',['Month','Metric','Value'],records.flatMap(a=>[...arFields[officer].map((f,i)=>[a.month,f,officer==='treasurer'&&i===2?(a.manualNewMemberFees??'Not entered'):(a.values||[])[i]??'']),[a.month,'Summary',a.summary||''],...(officer==='saa'?[[a.month,'Checklist',a.check||'']]:[])]));
  if(officer==='vppr')add('Social media handover details',['Month','Posters','Reels','Notes'],records.map(a=>[a.month,a.values?.[0],a.values?.[1],a.summary]));
@@ -1781,8 +1783,9 @@ async function handoverPDF(role){
  if(officer==='secretary'){add('XCOM minutes - term',['Date','Discussion and decisions'],store.minutes.filter(a=>within(a.date)).map(a=>[a.date,a.notes]));add('Meeting winners - term',winnerColumns(),winnerRows().filter(r=>within(r[1])));}
  if(officer==='vpe'){reportSection('education');add('External speeches - term',['Member','Club','Speech','Date'],store.externalSpeeches.filter(a=>within(a.date)).map(a=>[nm(a.member),a.club,a.title,a.date]));add('Levels - term',['Member','Pathway','Level','Date'],store.levelCompletions.filter(a=>within(a.date)).map(a=>[nm(a.member),a.path,a.level,a.date]));}
  if(officer==='vpm'){add('New members - term',['Member','Membership ID','Receipt','Date'],acquisitionRows().filter(a=>within(a.date)).map(a=>[a.name,a.memberId,a.receipt,a.date]));add('Current membership snapshot',['Member','Membership ID','Valid until'],currentValidVPMMembers().map(a=>[a.name,a.memberId,a.validUntil]));reg('guests',store.guests||[]);}
- if(officer==='treasurer'){add('Invoices - term',['Invoice','Member','Date','Amount INR'],store.invoices.filter(a=>within(a.created)).map(a=>[a.id,a.name,day(a.created),cash(a.total)]));add('Receipts - term',['Receipt','Invoice','Date','Amount INR'],store.payments.filter(a=>within(a.date)).map(a=>[a.id,a.invoiceId,day(a.date),cash(a.amount)]));reg('reimbursements',store.reimbursements.filter(a=>within(a.expenseDate)||within(a.reimbursedDate)));const entries=(store.ledger||[]).concat(autoClubServiceIncome()).filter(a=>within(a.date));add('Dated ledger entries - term',['Date','Particular','Type','Amount INR'],entries.map(a=>[a.date,a.particular,a.type,cash(a.amount)]));add('Current balance sheet snapshot',['Particular','Type','Amount INR'],balanceRows().map(a=>[a.particular,a.type,cash(a.amount)]));}
+ if(officer==='treasurer'){add('Invoices - term',['Invoice','Member','Date','Amount INR'],store.invoices.filter(a=>within(a.created)).map(a=>[a.id,a.name,day(a.created),cash(a.total)]));add('Receipts - term',['Receipt','Invoice','Date','Amount INR'],store.payments.filter(a=>within(a.date)).map(a=>[a.id,a.invoiceId,day(a.date),cash(a.amount)]));reg('reimbursements',store.reimbursements.filter(a=>within(a.expenseDate)||within(a.reimbursedDate)));const entries=(store.ledger||[]).concat(autoClubServiceIncome()).filter(a=>within(a.date));add('Dated ledger entries - term',['Date','Particular','Type','Amount INR'],entries.map(a=>[a.date,a.particular,a.type,cash(a.amount)]));add('Current balance sheet snapshot',['Particular','Type','Amount INR'],balanceRows().map(a=>[a.particular,a.type,cash(a.amount)]));sections.push(...bankBookSections((store.bankBook||[]).filter(r=>within(r.date)),'term'));}
  if(officer==='saa'){add('Current inventory snapshot',stockHeads.inventory,stockRows('inventory'));add('Stock movements - term',stockHeads.stockLog,stockRows('stockLog').filter(a=>within(a[0])));add('Purchase requests - term',stockHeads.purchaseRequests,stockRows('purchaseRequests').filter(a=>within(a[0])));}
+ sections.slice(first).forEach(x=>x.group=arRoles[officer]);
  }
  }
 
@@ -1790,24 +1793,23 @@ async function handoverPDF(role){
   await ensurePDF();const pdf=new window.jspdf.jsPDF({unit:'mm',format:'a4',compress:true});let y=0;
   const title=(arRoles[role])+' handover report';
   function page(first=false){if(!first)pdf.addPage();pdf.setFillColor(0,65,101);pdf.rect(0,0,210,24,'F');try{pdf.addImage(store.club.logo||DEFAULT_LOGO,'PNG',12,3,22,18)}catch(e){}pdf.setTextColor(255);pdf.setFont('helvetica','bold');pdf.setFontSize(11);pdf.text(String(store.club.name||'Toastmasters Club'),39,9,{maxWidth:158});pdf.setFontSize(9);pdf.text(title,39,17);pdf.setTextColor(0);pdf.setFont('helvetica','normal');pdf.setFontSize(8);pdf.text('Club '+(store.club.number||'-')+' | District '+(store.club.district||'-')+' | Area '+(clubArea(store.club)||'-'),12,30);pdf.text('Term: '+start+' to '+end+' | Generated: '+today,12,35);y=43;}
-  page(true);
+  page(true);const indexPage=addReportCover(pdf,page,'Outgoing officer comments',comments),index=[];
   for(const s of sections){
    const widths=s.weights?s.weights.map(v=>186*v):s.headers.map(()=>186/s.headers.length),xs=widths.map((_,j)=>12+widths.slice(0,j).reduce((a,b)=>a+b,0));
    function heading(continued=false){pdf.setFont('helvetica','bold');pdf.setFontSize(10);pdf.text(s.title+(continued?' (continued)':''),12,y,{maxWidth:186});y+=7;pdf.setFontSize(8);const h=s.headers.map((v,j)=>pdf.splitTextToSize(String(v),widths[j]-3)),height=Math.max(8,...h.map(x=>x.length*3.5+3));pdf.setFillColor(232,239,243);pdf.rect(12,y,186,height,'F');h.forEach((v,j)=>pdf.text(v,xs[j]+1,y+3.5));y+=height;pdf.setFont('helvetica','normal');}
-   if(s.freshPage||y>225)page();heading();
+   page();index.push({group:s.group,label:s.title,page:pdf.getNumberOfPages()});heading();
    for(const row of s.rows.length?s.rows:[['No records']]){
     pdf.setFontSize(8);const cells=s.headers.map((_,j)=>pdf.splitTextToSize(String(row[j]??''),widths[j]-3));let offset=0,max=Math.max(...cells.map(x=>x.length));
     while(offset<max){if(y+8>260){page();heading(true);}const count=Math.min(max-offset,Math.max(1,Math.floor((260-y-3)/3.5))),height=count*3.5+3;cells.forEach((v,j)=>{const part=v.slice(offset,offset+count);if(part.length)pdf.text(part,xs[j]+1,y+3.5);});pdf.setDrawColor(215);pdf.line(12,y+height,198,y+height);y+=height;offset+=count;}
    }y+=9;
   }
-  if(y>225)page();
-  pdf.setFont('helvetica','bold');pdf.setFontSize(10);pdf.text('Outgoing officer comments',12,y);y+=7;pdf.setFont('helvetica','normal');pdf.setFontSize(9);const commentLines=pdf.splitTextToSize(comments||'No comments provided.',186);for(const line of commentLines){if(y>260){page();pdf.setFont('helvetica','bold');pdf.setFontSize(10);pdf.text('Outgoing officer comments (continued)',12,y);y+=7;pdf.setFont('helvetica','normal');pdf.setFontSize(9);}pdf.text(line,12,y);y+=4.5;}y+=10;
-  if(y>225)page();
+  page();index.push({label:'Handover and acknowledgement',page:pdf.getNumberOfPages()});
   pdf.setFont('helvetica','bold');pdf.setFontSize(10);pdf.text('Handover and acknowledgement',12,y+5);
   const officerTitle=arRoles[role];
   const signatures=[{name:String(store.club[role]||'Not provided'),label:'Outgoing '+officerTitle,sign:!!store.club[role]},{name:String(store.club.president||'Not provided'),label:'Current President',sign:!!store.club.president},{name:incoming.trim(),label:'Incoming '+officerTitle,sign:false}];
   signatures.forEach((s,i)=>{const x=12+i*62;pdf.setFont('times','italic');pdf.setFontSize(12);if(s.sign)pdf.text(s.name,x+2,y+19,{maxWidth:56});pdf.setDrawColor(150);pdf.line(x+2,y+24,x+58,y+24);pdf.setFont('helvetica','normal');pdf.setFontSize(8);const names=pdf.splitTextToSize(s.name,56);pdf.text(names,x+2,y+29);pdf.setFontSize(7);pdf.text(s.label,x+2,y+29+names.length*3.5);});
   pdf.setFont('helvetica','normal');pdf.setFontSize(7);pdf.text('Outgoing signatures are printed name representations; incoming officer signs to acknowledge receipt.',12,y+48,{maxWidth:186});
+  drawReportIndex(pdf,index,46,indexPage);
   const n=pdf.getNumberOfPages();for(let i=1;i<=n;i++){pdf.setPage(i);pdf.setFontSize(8);pdf.text('Page '+i+' of '+n,198,288,{align:'right'});}pdf.save('ClubOS-'+role+'-handover-'+start+'-'+end+'.pdf');
  }catch(e){alert('Handover PDF could not be downloaded: '+e.message);}
 }
@@ -1816,6 +1818,7 @@ function bankBookPanel(){const rows=(store.bankBook||[]).slice().sort((a,b)=>Str
 function bankBookSave(){if(!['treasurer','president'].includes(cloudRole))return alert('Only Treasurer or President can update the bank book.');const date=val('bbDate'),type=val('bbType'),reference=val('bbCheque'),party=val('bbParty'),amount=Number(val('bbAmount')),note=val('bbNote');if(!date||date>vpmCurrentDate()||!Number.isFinite(amount)||amount<=0||!party)return alert('Enter a valid date, payee/particulars and positive amount.');store.bankBook??=[];store.bankBook.push({id:rowId(),date,type,reference,party,amount:Math.round(amount*100)/100,note});persist();render();}
 function bankBookDelete(id){if(!confirm('Delete this bank book entry?'))return;store.bankBook=(store.bankBook||[]).filter(x=>x.id!==id);persist();render();}
 function bankBookCSV(){const rows=store.bankBook||[],head=['Date','Transaction','Cheque / Reference','Payee / Particulars','Amount INR','Notes'];download('ClubOS-Bank-Book.csv','\ufeff'+[head,...rows.map(r=>[r.date,r.type,r.reference,r.party,r.amount,r.note])].map(r=>r.map(csvSafe).join(',')).join('\r\n'),'text/csv;charset=utf-8');}
+function bankBookSections(entries,label){const rows=entries.slice().sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))),total=t=>rows.filter(r=>r.type===t).reduce((a,r)=>a+(+r.amount||0),0).toFixed(2);return [{title:'Bank book - '+label,headers:['Date','Transaction','Cheque / Ref','Payee / Particulars','Amount INR','Notes'],rows:rows.map(r=>[r.date,r.type==='cheque'?'Cheque issued':'Transfer to bank',r.reference||'',r.party||'',Number(r.amount||0).toFixed(2),r.note||'']).concat([['Total','','','Cheques issued',total('cheque'),''],['Total','','','Transfers to bank',total('deposit'),'']])}];}
 async function bankBookPDF(){return clubosReportPDF('Bank book',['Date','Transaction','Cheque / Ref','Payee / Particulars','Amount INR','Notes'],(store.bankBook||[]).map(r=>[r.date,r.type==='cheque'?'Cheque issued':'Transfer to bank',r.reference,r.party,money(r.amount),r.note]),['treasurer','president'],'ClubOS-Bank-Book-'+todayStamp()+'.pdf')}
 
 function treasurerInventoryPanel(){const items=store.inventory.map(x=>[x.name,x.category,x.unit,stockBalance(x.id),money(stockValue(x.id))]);const movements=stockRows('stockLog');return '<div class="panel"><h3>Club inventory · linked asset register</h3><div class="grid"><div><div class="muted">Inventory asset value</div><div class="metric">'+money(inventoryAssetValue())+'</div></div><div><div class="muted">Inventory items</div><div class="metric">'+store.inventory.length+'</div></div></div><p class="muted">The Sergeant at Arms enters each movement value. The balance sheet includes the net inventory value as an asset; units remain in the inventory register.</p><h4>Current inventory valuation</h4>'+arTable(['Item','Category','Unit','Quantity on hand','Asset value (INR)'],items)+'<h4>Recent stock movements</h4>'+arTable(stockHeads.stockLog,movements.slice().reverse().slice(0,30))+'<div class="actions"><button onclick="show(\'saa\')">Open inventory management</button></div></div>';}const arBaseRender=render;render=function(){arBaseRender();arInit();for(const role of ['treasurer','vpm','vpe'])$(role+'View').insertAdjacentHTML('beforeend',handoverPanel(role));for(let r of ['vpe','vpm','vppr','secretary','treasurer'])$(r+'View').insertAdjacentHTML('afterbegin',arPanel(r));$('secretaryView').insertAdjacentHTML('beforeend',winnerPanel());$('saaView').innerHTML=arPanel('saa')+stockPanel();$('treasurerView').insertAdjacentHTML('beforeend',treasurerInventoryPanel());$('presidentView').innerHTML=arPanel('president')+`<div class="panel"><h3>Consolidated club report · ${arMonth}</h3><button onclick="presidentPDF()">Download consolidated club report PDF</button>${arTable(['Club overview (all time)','Value'],presidentSummary())}</div>`+Object.keys(arRoles).filter(r=>r!=='president').map(r=>`<div class="panel"><h3>${arRoles[r]}</h3>${arTable(['Metric','Value'],arRows(r))}<button onclick="arPDF('${r}')">Download officer report PDF</button></div>`).join('');};render();
@@ -1890,6 +1893,26 @@ const originalArSave=arSave;
 arSave=function(role){if(role!=='treasurer')return originalArSave(role);const raw=val('artreasurer2');if(raw.trim()===''||!Number.isFinite(+raw)||+raw<0)return alert('Enter valid new member fees in INR.');const values=linkedTreasurerMetrics();values[2]=Math.round(+raw*100)/100;store.accountability=store.accountability.filter(x=>x.role!==role||x.month!==arMonth);store.accountability.push({role,month:arMonth,values,manualNewMemberFees:values[2],summary:val('arstre asurer'.replace(' ',''))});commit();};
 const linkedArPanel=arPanel;
 arPanel=function(role){return linkedArPanel(role).replace(role==='treasurer'?'Save monthly report':'__never__',role==='treasurer'?'Save monthly notes':'__never__');};
+function reportComments(){return new Promise(resolve=>{
+ const overlay=document.createElement('div');overlay.style.cssText='position:fixed;inset:0;z-index:99999;background:#102a43a8;display:grid;place-items:center;padding:16px';
+ overlay.innerHTML='<div style="background:white;color:#172b40;padding:24px;border-radius:12px;width:min(460px,100%)"><h3>Report comments</h3><label for="reportNotes">Comments for the first page (optional)</label><textarea id="reportNotes" rows="6" style="width:100%;box-sizing:border-box" placeholder="Notes to appear before the index"></textarea><div class="actions"><button type="button" id="reportNotesOK">Download report</button><button type="button" id="reportNotesCancel">Cancel</button></div></div>';
+ document.body.appendChild(overlay);const finish=v=>{overlay.remove();resolve(v);};overlay.querySelector('#reportNotesCancel').onclick=()=>finish(null);overlay.querySelector('#reportNotesOK').onclick=()=>finish(overlay.querySelector('#reportNotes').value.trim());
+ });}
+function addReportCover(pdf,page,heading,comments){
+ if(!comments)return 1;
+ let y;const title=text=>{y=pdf.getNumberOfPages()===1?48:46;pdf.setTextColor(0);pdf.setFont('helvetica','bold');pdf.setFontSize(13);pdf.text(text,12,y);y+=9;pdf.setFont('helvetica','normal');pdf.setFontSize(10);};
+ title(heading);
+ for(const line of pdf.splitTextToSize(comments.replace(/₹/g,'INR '),186)){if(y>270){page();title(heading+' (continued)');}pdf.text(line,12,y);y+=5;}
+ page();return pdf.getNumberOfPages();
+}
+function drawReportIndex(pdf,entries,top,indexPage){
+ pdf.setPage(indexPage);pdf.setTextColor(0);pdf.setFont('helvetica','bold');pdf.setFontSize(13);pdf.text('Index',12,top);pdf.text('Page',198,top,{align:'right'});pdf.setDrawColor(150);pdf.line(12,top+3,198,top+3);
+ let group='',y=top+9;const groups=new Set(entries.map(e=>e.group).filter(Boolean)).size,step=Math.min(7,(278-y)/(entries.length+groups)),size=Math.min(9.5,step*1.9);
+ for(const e of entries){
+  if(e.group&&e.group!==group){pdf.setFont('helvetica','bold');pdf.setFontSize(size);pdf.text(e.group,12,y);y+=step;}
+  group=e.group||'';pdf.setFont('helvetica','normal');pdf.setFontSize(size);const x=e.group?17:12;pdf.text(String(e.label),x,y);pdf.text(String(e.page),198,y,{align:'right'});pdf.link(x,y-step*0.75,198-x,step,{pageNumber:e.page});y+=step;
+ }
+}
 function consolidatedSections(role){
  const sections=[],add=(title,headers,rows)=>sections.push({title,headers,rows}),reg=k=>{const d=registerDisplayDef(k);add(d.title,d.columns.map(c=>c[1]),registerDisplayRows(k).map(r=>d.columns.map(c=>r[c[0]]??'')));},data=k=>{const [t,h,r]=dataFor(k);add(t,h,r);};
  add('Monthly accountability - '+arMonth,['Metric','Value'],arRows(role));
@@ -1899,6 +1922,7 @@ function consolidatedSections(role){
  add('Receipt register',['Receipt','Invoice','Member','Date','Amount INR','Reference'],store.payments.map(p=>[p.id,p.invoiceId,store.invoices.find(i=>String(i.id)===String(p.invoiceId))?.name||'',String(p.date||'').slice(0,10),Number(p.amount||0).toFixed(2),p.reference]));
  add('Quotations - excluded from accounts',['Quotation','Member','Amount INR'],(store.quotations||[]).filter(q=>!q.invoiceId&&q.status!=='Converted').map(q=>[q.id,q.name,q.total]));
  ['ledger','balance','reimbursements'].forEach(reg);
+ sections.push(...bankBookSections(store.bankBook||[],'all records'));
  add('Receipt-linked club fee income',['Invoice','Receipt','Date','Amount INR'],autoClubServiceIncome().map(r=>[r.invoiceId,r.receiptId,r.date,r.amount]));
  }else if(role==='vpm'){
  add('Membership register',['Member','Membership ID','Contact','Type','Valid until','Payment status'],receiptLinkedMembers().map(m=>[m.name,m.memberId,m.contact,m.kind,m.validUntil,m.receiptStatus]));
@@ -1906,14 +1930,15 @@ function consolidatedSections(role){
  add('New member acquisitions',['Member','Membership ID','Receipt','Date'],acquisitionRows().map(m=>[m.name,m.memberId,m.receipt,m.date]));reg('guests');
  }else if(role==='vpe'){['education','performance','externalSpeeches','levelCompletions','meetings','awards'].forEach(data);}
  else if(role==='secretary'){['minutes','secretMeetings','awards'].forEach(data);add('Meeting winners',winnerColumns(),winnerRows());add('Meeting attendance',['Meeting','Date','Attendees'],store.meetings.map(m=>[m.number,m.date,(m.attendance||[]).map(nm).join(', ')]));}
- else if(role==='saa'){Object.keys(stockHeads).forEach(k=>add(k,stockHeads[k],stockRows(k)));}
+ else if(role==='saa'){Object.keys(stockHeads).forEach(k=>add({inventory:'Inventory',stockLog:'Stock movements',purchaseRequests:'Purchase requests'}[k]||k,stockHeads[k],stockRows(k)));}
  return sections;
 }
 async function consolidatedOfficerPDF(role){
  if(!cloudId||![role,'president'].includes(cloudRole))return alert('Not authorized.');
+ const comments=await reportComments();if(comments===null)return;
  try{
  await ensurePDF();const pdf=new window.jspdf.jsPDF({unit:'mm',format:'a4',compress:true});
- const all=role==='president',officers=all?Object.keys(arRoles).filter(r=>r!=='president'):[role],title=all?'Complete club report':arRoles[role]+' consolidated report';let y=0;
+ const all=role==='president',officers=all?Object.keys(arRoles).filter(r=>r!=='president'):[role],title=all?'Complete club report':arRoles[role]+' consolidated report';let y=0,group='';const index=[];
  function page(first=false){if(!first)pdf.addPage();pdf.setFillColor(0,65,101);pdf.rect(0,0,210,25,'F');try{pdf.addImage(store.club.logo||DEFAULT_LOGO,'PNG',12,3,22,18)}catch(e){}pdf.setTextColor(255);pdf.setFont('helvetica','bold');pdf.setFontSize(11);pdf.text(String(store.club.name||'Toastmasters Club'),39,10,{maxWidth:158});pdf.setFontSize(9);pdf.text(title,39,19);pdf.setTextColor(0);pdf.setFont('helvetica','normal');pdf.setFontSize(8);pdf.text('Club '+(store.club.number||'-')+' | District '+(store.club.district||'-')+' | Area '+(clubArea(store.club)||'-'),12,31);pdf.text('Accountability month: '+arMonth+' | Registers: all records | Generated: '+vpmCurrentDate(),12,36);y=44;}
  function section(s){
  const n=s.headers.length;
@@ -1927,7 +1952,7 @@ async function consolidatedOfficerPDF(role){
  return lines.length?lines:[''];
  }
  function heading(){pdf.setFont('helvetica','bold');pdf.setFontSize(10);pdf.text(s.title,12,y,{maxWidth:186});y+=8;pdf.setFontSize(8);const cells=s.headers.map((h,j)=>wrap(h,j,true)),h=Math.max(8,...cells.map(c=>c.length*3.8+4));pdf.setFillColor(232,239,243);pdf.rect(12,y,186,h,'F');cells.forEach((c,j)=>pdf.text(c,xs[j]+2,y+4,{lineHeightFactor:1.34}));y+=h;pdf.setFont('helvetica','normal');}
- if(y>225)page();heading();
+ page();index.push({group,label:s.title,page:pdf.getNumberOfPages()});if(group){pdf.setFont('helvetica','bold');pdf.setFontSize(14);pdf.text(group,12,y);y+=10;}heading();
  for(const row of s.rows.length?s.rows:[['No records']]){
  pdf.setFont('helvetica','normal');pdf.setFontSize(8);const cells=s.headers.map((_,j)=>wrap(row[j],j));let offset=0,max=Math.max(...cells.map(c=>c.length));
  if(max*3.8+4<=210&&y+max*3.8+4>265){page();heading();}
@@ -1935,8 +1960,9 @@ async function consolidatedOfficerPDF(role){
  }y+=8;
  }
  function signatures(r){if(y>225)page();const keys=r==='president'?['president']:[r,'president'];keys.forEach((k,j)=>{const x=12+j*93;pdf.setFont('times','italic');pdf.setFontSize(12);pdf.text(String(store.club[k]||'Not provided'),x,y+9,{maxWidth:85});pdf.line(x,y+13,x+80,y+13);pdf.setFont('helvetica','normal');pdf.setFontSize(8);pdf.text(String(store.club[k]||'Not provided'),x,y+18,{maxWidth:85});pdf.text(arRoles[k],x,y+24);});y+=32;}
- page(true);if(all){section({title:'Contents',['headers']:['Section'],rows:[['President overview'],...officers.map(r=>[arRoles[r]])]});section({title:'President overview',headers:['Metric','Value'],rows:presidentSummary()});section({title:'President monthly accountability',headers:['Metric','Value'],rows:arRows('president')});signatures('president');}
- for(const r of officers){if(all)page();pdf.setFont('helvetica','bold');pdf.setFontSize(14);pdf.text(arRoles[r],12,y);y+=10;for(const s of consolidatedSections(r))section(s);signatures(r);}
+ page(true);const indexPage=addReportCover(pdf,page,'Comments',comments);if(all){group=arRoles.president;section({title:'President overview',headers:['Metric','Value'],rows:presidentSummary()});section({title:'President monthly accountability',headers:['Metric','Value'],rows:arRows('president')});signatures('president');}
+ for(const r of officers){group=arRoles[r];for(const s of consolidatedSections(r))section(s);signatures(r);}
+ drawReportIndex(pdf,index,47,indexPage);
  const count=pdf.getNumberOfPages();for(let i=1;i<=count;i++){pdf.setPage(i);pdf.setFontSize(8);pdf.text('Page '+i+' of '+count,198,288,{align:'right'});}pdf.save('ClubOS-'+role+'-consolidated-'+arMonth+'.pdf');
  }catch(e){alert('Consolidated report failed: '+e.message);}
 }
